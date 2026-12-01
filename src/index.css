@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./hospitality.css";
+@import "./booking.css";
+
+:root {
+  --color-primary: #896146;
+  --color-primary-hover: #704c35;
+  --color-secondary: #a17c58;
+  --bg-primary: #fff;
+  --bg-secondary: #f8f4f0;
+  --bg-dark: #2d2f31;
+  --text-primary: #333;
+  --text-secondary: #6e635a;
+  --text-light: #fff;
+  --border-color: #e5e0d9;
+  --color-success: #387a50;
+  --color-error: #b83c3c;
+  --font-heading: "Lora", Georgia, serif;
+  --font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-script: "Dancing Script", cursive;
+  --container-width: 1280px;
+  --section-spacing: 90px;
+  --grid-gap: 16px;
+  --radius-sm: 4px;
+  --transition: 250ms ease;
+  --accent-soft: #f1e7de;
+  --booking-bg: #f1f1f1;
+  --booking-surface: #fff;
+  --booking-inset: #f2f2f2;
+  --booking-border: #d5d5d5;
+  --booking-muted: #666;
+  --booking-active: var(--color-primary);
+  --booking-step-pending: #e9e3d7;
+  --booking-success-bg: #e5f4e9;
+  --booking-radius: 8px;
+  --booking-radius-lg: 16px;
+  --booking-width: 1760px;
+  --booking-gap: 24px;
+  color-scheme: light;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.65;
+  font-synthesis: none;
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --color-brand-50: var(--accent-soft);
+  --color-brand-600: var(--color-primary);
+  --color-brand-700: var(--color-primary-hover);
+  --color-workspace: var(--bg-secondary);
+  --color-blue-50: #f8f3ee;
+  --color-blue-100: #f0e4d9;
+  --color-blue-200: #e5d2c0;
+  --color-blue-300: #cbb094;
+  --color-blue-400: #b69880;
+  --color-blue-500: #986d50;
+  --color-blue-600: var(--color-primary);
+  --color-blue-700: var(--color-primary-hover);
+  --color-blue-800: #5e3e2a;
+  --color-blue-900: #493020;
+  --color-blue-950: #362317;
+  --color-slate-50: #faf8f5;
+  --color-slate-100: #f2eee9;
+  --color-slate-200: var(--border-color);
+  --color-slate-300: #ccc2b8;
+  --color-slate-400: #847569;
+  --color-slate-500: #6e635a;
+  --color-slate-600: #61554b;
+  --color-slate-700: #514840;
+  --color-slate-800: #403934;
+  --color-slate-900: #322d29;
+  --color-slate-950: #282420;
+}
+
+body { margin: 0; min-height: 100vh; background: var(--bg-primary); }
+input, select, textarea { color: var(--text-primary); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-primary); }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--color-primary-hover); outline-offset: 3px; }
+::selection { background: var(--accent-soft); color: var(--color-primary-hover); }
+:target { scroll-margin-top: 96px; }
+.pms-shell { height: 100dvh; overflow: hidden; background: var(--bg-secondary); }
+.pms-shell main h1, .guest-account h1 { font: 600 clamp(1.625rem, 2.5vw, 2.25rem)/1.25 var(--font-heading); }
+.pms-shell main h2, .guest-account h2 { font-family: var(--font-heading); font-weight: 600; }
+.pms-shell table { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 991px) { :root { --section-spacing: 60px; } }
+@media (max-width: 767px) { :root { --section-spacing: 40px; --booking-gap: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+@media print {
+  .pms-shell { height: auto; overflow: visible; }
+  .pms-shell aside, .pms-shell header { display: none; }
+  .pms-shell main { overflow: visible; padding: 0; }
+}

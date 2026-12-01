@@ -1,0 +1,192 @@
+import type { BookingStatusType, SourceTypeKey } from '../constants/bookingStatus';
+import type { BaseEntity, MoneyAmount, ISODateString, ISODateTimeString } from '../../../types/api.types';
+import type { RoomResponse } from '../../property/types/room.types';
+
+export type FloorPreference = 'ANY' | 'HIGH' | 'LOW';
+
+export interface RoomAvailabilityResponse {
+  roomTypeId: string;
+  roomTypeCode: string;
+  roomTypeName: string;
+  roomCategoryId?: string;
+  roomCategoryCode?: string;
+  roomCategoryName?: string;
+  tierLevel?: number;
+  bedConfiguration?: string;
+  availableCount: number;
+  totalCount?: number;
+  totalRoomsCount?: number;
+  pricePerNight: MoneyAmount;
+  coverImageUrl?: string;
+  imageUrl?: string;
+  maxOccupancy?: number;
+  extraAdultsAllowed?: number;
+  extraChildrenAllowed?: number;
+  sizeM2?: number;
+  amenities?: string[];
+  description?: string;
+}
+
+export interface BookingItemRequest {
+  roomTypeId: string;
+  adults?: number;
+  children?: number;
+  quantity?: number;
+}
+
+/**
+ * DTO thuần túy gửi lên Backend API khi nhân viên tạo đơn đặt phòng
+ */
+export interface BookingCreateRequest {
+  guestId: string;
+  checkInDate: ISODateString | string;
+  checkOutDate: ISODateString | string;
+  items: BookingItemRequest[];
+  depositAmount?: MoneyAmount;
+  sourceType?: SourceTypeKey;
+  floorPreference?: FloorPreference;
+  preferAdjacentRooms?: boolean;
+  preferQuietRoom?: boolean;
+  waitForOnlinePayment?: boolean;
+  specialRequests?: string;
+}
+
+/**
+ * DTO đặt phòng trực tuyến dành cho tài khoản Khách hàng (ROLE_GUEST)
+ */
+export interface GuestBookingCreateRequest {
+  checkInDate: ISODateString | string;
+  checkOutDate: ISODateString | string;
+  items: BookingItemRequest[];
+  fullName: string;
+  phoneNumber: string;
+  email?: string;
+  idType?: 'CITIZEN_ID' | 'PASSPORT' | 'DRIVER_LICENSE';
+  idNumber?: string;
+  floorPreference?: FloorPreference;
+  preferAdjacentRooms?: boolean;
+  preferQuietRoom?: boolean;
+  specialRequests?: string;
+  payDepositOnline?: boolean;
+}
+
+/**
+ * Trạng thái dữ liệu Form nhập liệu của người dùng trên giao diện Web
+ */
+export interface BookingFormValues {
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  idNumber?: string;
+  roomTypeId: string;
+  checkInDate: ISODateString | string;
+  checkOutDate: ISODateString | string;
+  numberOfGuests: number;
+  specialRequests?: string;
+}
+
+export interface BookingSearchCriteria {
+  keyword?: string;
+  status?: BookingStatusType;
+  checkInDateFrom?: ISODateString | string;
+  checkInDateTo?: ISODateString | string;
+}
+
+export interface BookingItemResponse {
+  bookingItemId?: string;
+  id?: string;
+  roomTypeId: string;
+  roomTypeName: string;
+  roomCategoryName?: string;
+  bedConfiguration?: string;
+  roomId?: string;
+  roomNumber?: string;
+  nightlyRate: MoneyAmount;
+  subtotal: MoneyAmount;
+  adults: number;
+  children: number;
+}
+
+export interface BookingResponse extends Partial<BaseEntity> {
+  bookingId?: string;
+  id: string;
+  bookingCode: string;
+  guestId?: string;
+  customerName: string;
+  customerPhone: string;
+  guestName?: string;
+  guestPhone?: string;
+  guestEmail?: string;
+  roomTypeName?: string;
+  roomNumber?: string;
+  checkInDate: ISODateString | string;
+  checkOutDate: ISODateString | string;
+  totalNights?: number;
+  totalRooms?: number;
+  status: BookingStatusType;
+  sourceType?: SourceTypeKey;
+  floorPreference?: FloorPreference;
+  preferAdjacentRooms?: boolean;
+  preferQuietRoom?: boolean;
+  totalAmount: MoneyAmount;
+  depositAmount: MoneyAmount;
+  paidAmount?: MoneyAmount;
+}
+
+export interface BookingDetailResponse extends BookingResponse {
+  roomTypeId?: string;
+  specialRequests?: string;
+  notes?: string;
+  cancelReason?: string;
+  cancelledAt?: ISODateTimeString;
+  items?: BookingItemResponse[];
+}
+
+export interface ItemRoomSuggestion {
+  bookingItemId: string;
+  roomTypeId: string;
+  roomTypeName?: string;
+  roomCategoryName?: string;
+  bedConfiguration?: string;
+  adults?: number;
+  children?: number;
+  currentAssignedRoomId?: string;
+  currentAssignedRoomNumber?: string;
+  suggestedRoom?: RoomResponse | null;
+  matchReasons: string[];
+  candidateRooms: RoomResponse[];
+}
+
+export interface AutoAssignSuggestionResponse {
+  bookingId: string;
+  bookingCode: string;
+  floorPreference?: FloorPreference;
+  preferAdjacentRooms?: boolean;
+  preferQuietRoom?: boolean;
+  specialRequests?: string;
+  allItemsAssignable: boolean;
+  itemSuggestions: ItemRoomSuggestion[];
+}
+
+export interface CheckInRoomAssignment {
+  bookingItemId: string;
+  roomId: string;
+}
+
+export interface CheckInRequest {
+  roomAssignments: CheckInRoomAssignment[];
+  note?: string;
+}
+
+export interface CheckOutRequest {
+  damageSurcharge?: MoneyAmount;
+  note?: string;
+}
+
+export interface BookingCancelRequest {
+  reason: string;
+}
+
+export interface NoShowRequest {
+  note?: string;
+}
