@@ -2,6 +2,7 @@
 export * from './appConstants';
 export * from './roles';
 export * from './roomMasterData';
+export * from './roomView';
 
 // 2. Re-exports from Feature Domains (for backwards compatibility and centralized DX)
 export * from '../features/property/constants/roomStatus';

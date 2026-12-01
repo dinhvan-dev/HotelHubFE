@@ -1,4 +1,5 @@
 import type { RoomStatusType } from '../constants/roomStatus';
+import type { RoomViewType } from '../../../constants/roomView';
 import type { BaseEntity, MoneyAmount } from '../../../types/api.types';
 
 export interface RoomCategoryResponse extends Partial<BaseEntity> {
@@ -46,11 +47,30 @@ export interface RoomTypeResponse extends Partial<BaseEntity> {
   sizeM2?: number;
   description?: string;
   bedConfiguration?: string;
+  viewType?: RoomViewType;
   coverImageUrl?: string;
   imageUrl?: string;
   active: boolean;
   amenities?: string[];
   galleryImages?: string[];
+}
+
+export interface RoomImageUploadResponse {
+  url: string;
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
+export interface PublicRoomShowcaseResponse {
+  id: string;
+  roomId?: string;
+  roomNumber: string;
+  floor: number;
+  viewType?: RoomViewType;
+  coverImageUrl?: string;
+  galleryImages: string[];
+  hasCustomImages: boolean;
 }
 
 export interface RoomTypeCreateRequest {
@@ -64,8 +84,11 @@ export interface RoomTypeCreateRequest {
   sizeM2?: number;
   description?: string;
   bedConfiguration?: string;
+  viewType?: RoomViewType;
   coverImageUrl?: string;
+  active?: boolean;
   amenities?: string[];
+  galleryImages?: string[];
 }
 
 export interface RoomTypeUpdateRequest extends Partial<RoomTypeCreateRequest> {
@@ -89,9 +112,19 @@ export interface RoomResponse extends Partial<BaseEntity> {
   roomTypeId: string;
   roomTypeName: string;
   roomTypeCode: string;
+  roomCategoryId?: string;
+  roomCategoryName?: string;
   basePrice: MoneyAmount;
   note?: string;
   active?: boolean;
+  viewType?: RoomViewType;
+  roomTypeViewType?: RoomViewType;
+  effectiveViewType?: RoomViewType;
+  coverImageUrl?: string;
+  galleryImages?: string[];
+  roomTypeCoverImageUrl?: string;
+  effectiveCoverImageUrl?: string;
+  effectiveGalleryImages?: string[];
   currentBookingId?: string;
   currentBookingCode?: string;
   guestName?: string;
@@ -101,8 +134,11 @@ export interface CreateRoomRequest {
   roomNumber: string;
   floor: number;
   roomTypeId: string;
+  viewType?: RoomViewType;
   note?: string;
   active?: boolean;
+  coverImageUrl?: string;
+  galleryImages?: string[];
 }
 
 export interface RoomStatusUpdateRequest {

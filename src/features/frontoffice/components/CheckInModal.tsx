@@ -10,6 +10,7 @@ import type {
 } from '../../booking/types/booking.types';
 import { bookingApi } from '../../booking/services/bookingApi';
 import { frontofficeApi } from '../services/frontofficeApi';
+import { formatRoomViewLabel } from '../../../constants/roomView';
 import { isValidCitizenId, isValidPassport, isValidPhone } from '../../../utils/validationHelper';
 import {
   User,
@@ -435,6 +436,11 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                           ? 'Ưu tiên tầng thấp'
                           : 'Bất kỳ'}
                       </span>
+                      {formatRoomViewLabel(suggestion.viewPreference) && (
+                        <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[11px]">
+                          ✓ View: {formatRoomViewLabel(suggestion.viewPreference)}
+                        </span>
+                      )}
                       {suggestion.preferQuietRoom && (
                         <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px]">
                           ✓ Phòng yên tĩnh
@@ -492,12 +498,18 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                               className="px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[180px]"
                             >
                               <option value="">-- Chọn số phòng sạch --</option>
-                              {item.candidateRooms.map((cand) => (
-                                <option key={cand.id} value={cand.id}>
-                                  Phòng {cand.roomNumber} (Tầng {cand.floor})
-                                  {item.suggestedRoom?.id === cand.id ? ' ★ Gợi ý' : ''}
-                                </option>
-                              ))}
+                              {item.candidateRooms.map((cand) => {
+                                const candView = formatRoomViewLabel(
+                                  cand.effectiveViewType || cand.viewType || cand.roomTypeViewType
+                                );
+                                return (
+                                  <option key={cand.id} value={cand.id}>
+                                    Phòng {cand.roomNumber} (Tầng {cand.floor}
+                                    {candView ? ` · ${candView}` : ''})
+                                    {item.suggestedRoom?.id === cand.id ? ' ★ Gợi ý' : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
                           </div>
 

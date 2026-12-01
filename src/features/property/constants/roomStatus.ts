@@ -11,11 +11,11 @@ export const RoomStatus = {
 export type RoomStatusType = (typeof RoomStatus)[keyof typeof RoomStatus];
 
 export const ROOM_STATUS_LABELS: Record<RoomStatusType, string> = {
-  [RoomStatus.VACANT_CLEAN]: 'Phòng sạch (Sẵn sàng)',
-  [RoomStatus.VACANT_DIRTY]: 'Phòng bẩn (Cần dọn)',
-  [RoomStatus.OCCUPIED]: 'Đang có khách',
-  [RoomStatus.MAINTENANCE]: 'Đang bảo trì',
-  [RoomStatus.OUT_OF_SERVICE]: 'Tạm ngừng phục vụ',
+  [RoomStatus.VACANT_CLEAN]: 'Trống sạch',
+  [RoomStatus.VACANT_DIRTY]: 'Chờ dọn',
+  [RoomStatus.OCCUPIED]: 'Có khách',
+  [RoomStatus.MAINTENANCE]: 'Bảo trì',
+  [RoomStatus.OUT_OF_SERVICE]: 'Ngừng phục vụ',
 };
 
 export const ROOM_STATUS_OPTIONS: SelectOption<RoomStatusType>[] = toOptions(ROOM_STATUS_LABELS);

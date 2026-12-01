@@ -39,6 +39,7 @@ export const API_ENDPOINTS = {
     ROOM_TYPES: '/api/v1/room-types',
     ADMIN_ROOM_TYPES: '/api/v1/room-types/admin',
     ROOM_TYPE_BY_ID: (id: string) => `/api/v1/room-types/${enc(id, 'roomTypeId')}`,
+    ROOM_TYPE_PUBLIC_ROOMS: (id: string) => `/api/v1/room-types/${enc(id, 'roomTypeId')}/rooms`,
     ROOM_TYPE_BY_CODE: (code: string) => `/api/v1/room-types/code/${enc(code, 'roomTypeCode')}`,
     ROOM_TYPE_FILTER: '/api/v1/room-types/filter',
     ROOMS: '/api/v1/rooms',
@@ -48,6 +49,8 @@ export const API_ENDPOINTS = {
     FLOOR_PLAN: '/api/v1/rooms/floor-plan',
     ROOM_SUMMARY: '/api/v1/rooms/summary',
     AVAILABLE_ROOMS: '/api/v1/rooms/available',
+    UPLOAD_ROOM_IMAGE: '/api/v1/property-media/room-images',
+    UPLOAD_ROOM_IMAGES_BATCH: '/api/v1/property-media/room-images/batch',
   },
 
   // 4. Quản lý Đặt phòng (Booking)

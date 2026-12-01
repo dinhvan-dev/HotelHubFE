@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BedDouble } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { resortImages } from '../../constants/hospitality';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { RoomTypeResponse } from '../../features/property/types/room.types';
 
 export function ResortHeroImage({ hotel = false }: { hotel?: boolean }) {
@@ -24,19 +25,29 @@ export function SectionHeading({ title, children }: { title: string; children?: 
 
 export function RoomPhoto({ src, alt }: { src?: string; alt: string }) {
   const [failedSource, setFailedSource] = useState<string>();
-  if (!src || failedSource === src) return <div className="room-photo-placeholder" role="img" aria-label="Chưa có ảnh phòng"><BedDouble size={36} strokeWidth={1.25} /></div>;
-  return <img src={src} loading="lazy" decoding="async" alt={alt} onError={() => setFailedSource(src)} />;
+  const resolved = resolveMediaUrl(src);
+  if (!resolved || failedSource === resolved) return <div className="room-photo-placeholder" role="img" aria-label="Chưa có ảnh phòng"><BedDouble size={36} strokeWidth={1.25} /></div>;
+  return <img src={resolved} loading="lazy" decoding="async" alt={alt} onError={() => setFailedSource(resolved)} />;
 }
 
 export function EditorialRoomCard({ room }: { room: RoomTypeResponse }) {
   const id = room.id ?? room.roomTypeId;
+  const detailId = id || room.code;
   return (
     <article className="editorial-room">
       <RoomPhoto src={room.coverImageUrl || room.imageUrl} alt={room.name} />
       <div className="editorial-room__content">
         <div>
           {Number.isFinite(room.basePrice) && <p>{formatCurrency(room.basePrice)}</p>}
-          <h3 title={room.name}>{room.name}</h3>
+          <h3 title={room.name}>
+            {detailId ? (
+              <Link to={`/rooms/${encodeURIComponent(detailId)}`} className="hover:underline underline-offset-4">
+                {room.name}
+              </Link>
+            ) : (
+              room.name
+            )}
+          </h3>
         </div>
         {id && <Link className="ds-button ds-button--primary" to={`/booking?roomTypeId=${encodeURIComponent(id)}`} aria-label={`Đặt phòng ${room.name}`}>Đặt phòng</Link>}
       </div>

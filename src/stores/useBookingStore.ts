@@ -3,6 +3,7 @@ import { storage } from '../utils/storage';
 import { calculateNights } from '../utils/formatDate';
 import { estimateDeposit } from '../utils/formatCurrency';
 import type { FloorPreference } from '../features/booking/types/booking.types';
+import type { RoomViewType } from '../constants/roomView';
 
 const BOOKING_DRAFT_STORAGE_KEY = 'draft_booking';
 const DEFAULT_REDISSON_LOCK_TTL_SECONDS = 300; // 5 phút khóa giữ chỗ
@@ -36,6 +37,7 @@ export interface BookingDraft {
   nights: number;
   items: BookingDraftItem[];
   floorPreference?: FloorPreference;
+  viewPreference?: RoomViewType;
   preferAdjacentRooms?: boolean;
   preferQuietRoom?: boolean;
   totalEstimatedAmount: number;
@@ -55,6 +57,7 @@ interface BookingStoreState {
   setDates: (checkInDate: string, checkOutDate: string, nights?: number) => void;
   setPreferences: (prefs: {
     floorPreference?: FloorPreference;
+    viewPreference?: RoomViewType;
     preferAdjacentRooms?: boolean;
     preferQuietRoom?: boolean;
   }) => void;

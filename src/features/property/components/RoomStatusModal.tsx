@@ -3,6 +3,9 @@ import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { RoomGalleryViewer } from './RoomGalleryViewer';
+import { collectUniqueImages } from '../../../utils/mediaUrl';
+import { formatRoomViewLabel } from '../../../constants/roomView';
 import type { RoomResponse } from '../types/room.types';
 import type { RoomStatusType } from '../../../constants/roomStatus';
 import { AlertTriangle, Sparkles, CheckCircle2, Wrench, ShieldAlert } from 'lucide-react';
@@ -29,6 +32,15 @@ export const RoomStatusModal: React.FC<RoomStatusModalProps> = ({
   if (!room) return null;
 
   const isOccupied = room.status === 'OCCUPIED';
+  const roomImages =
+    room.effectiveGalleryImages && room.effectiveGalleryImages.length > 0
+      ? room.effectiveGalleryImages
+      : collectUniqueImages(
+          room.effectiveCoverImageUrl || room.coverImageUrl,
+          room.galleryImages,
+          room.roomTypeCoverImageUrl
+        );
+  const hasOwnImages = Boolean(room.coverImageUrl) || (room.galleryImages?.length ?? 0) > 0;
 
   // Định nghĩa các trạng thái chuyển đổi hợp lệ theo Finite State Machine (FSM)
   const getAvailableTransitions = (): Array<{
@@ -119,13 +131,38 @@ export const RoomStatusModal: React.FC<RoomStatusModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <span>Phòng {room.roomNumber}</span>
           <StatusBadge domain="room" status={room.status} />
+          {(() => {
+            const viewLabel = formatRoomViewLabel(
+              room.effectiveViewType || room.viewType || room.roomTypeViewType
+            );
+            if (!viewLabel) return null;
+            return (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                {viewLabel}
+              </span>
+            );
+          })()}
         </div>
       }
       maxWidth="md"
     >
+      {roomImages.length > 0 && (
+        <div className="mb-4">
+          <RoomGalleryViewer
+            images={roomImages}
+            alt={`Phòng ${room.roomNumber}`}
+            heightClass="h-44"
+            badgeText={
+              hasOwnImages
+                ? `Ảnh riêng phòng ${room.roomNumber}`
+                : `Ảnh loại phòng ${room.roomTypeName}`
+            }
+          />
+        </div>
+      )}
       {isOccupied ? (
         // Cảnh báo nghiêm ngặt: Phòng đang có khách ở không được tự ý đổi trạng thái buồng phòng
         <div className="space-y-4 py-2">

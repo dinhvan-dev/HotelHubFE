@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw, Wrench, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, Wrench, Trash2, Images, BedDouble, Eye } from 'lucide-react';
 import { propertyApi } from '../../features/property/services/propertyApi';
 import type {
   RoomResponse,
@@ -8,12 +8,20 @@ import type {
   CreateRoomRequest,
 } from '../../features/property/types/room.types';
 import { ROOM_STATUS_LABELS, type RoomStatusType } from '../../constants/roomStatus';
-import { formatCurrency } from '../../utils/formatCurrency';
+import {
+  ROOM_VIEW_BADGE_STYLES,
+  ROOM_VIEW_LABELS,
+  ROOM_VIEW_OPTIONS,
+  compareRoomNumbersNatural,
+} from '../../constants/roomView';
+import { collectUniqueImages, resolveMediaUrl } from '../../utils/mediaUrl';
+import { getErrorMessage } from '../../utils/errorHandler';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Modal } from '../../components/ui/Modal';
 import { RoomFormModal } from '../../features/property/components/RoomFormModal';
+import { RoomGalleryViewer } from '../../features/property/components/RoomGalleryViewer';
 import {
   Table,
   TableHeader,
@@ -36,11 +44,18 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
 }) => {
   const client = useQueryClient();
 
-  const [roomModal, setRoomModal] = useState<'create' | 'status' | 'delete' | null>(null);
-  const [roomToEdit, setRoomToEdit] = useState<RoomResponse | null>(null);
+  const [roomModal, setRoomModal] = useState<'status' | 'delete' | null>(null);
+  const [roomFormState, setRoomFormState] = useState<{ open: boolean; room: RoomResponse | null }>({
+    open: false,
+    room: null,
+  });
+  const [previewRoom, setPreviewRoom] = useState<RoomResponse | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<RoomResponse | null>(null);
   const [roomFloorFilter, setRoomFloorFilter] = useState<number | 'ALL'>('ALL');
+  const [roomTypeFilter, setRoomTypeFilter] = useState<string>('ALL');
+  const [roomViewFilter, setRoomViewFilter] = useState<string>('ALL');
   const [roomStatusFilter, setRoomStatusFilter] = useState<string>('ALL');
+  const [roomKeyword, setRoomKeyword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -54,18 +69,59 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
     queryFn: () => propertyApi.getFloorPlan(),
   });
 
-  const allRooms: RoomResponse[] = (floorPlanRes?.data || []).flatMap((fl) => fl.rooms || []);
+  const allRooms: RoomResponse[] = (floorPlanRes?.data || [])
+    .flatMap((fl) => fl.rooms || [])
+    .sort((a, b) =>
+      a.floor !== b.floor ? a.floor - b.floor : compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
+    );
   const availableRoomFloors = Array.from(new Set(allRooms.map((r) => r.floor))).sort((a, b) => a - b);
 
+  const keywordLower = roomKeyword.trim().toLocaleLowerCase('vi');
   const filteredRooms = allRooms.filter((r) => {
     if (roomFloorFilter !== 'ALL' && r.floor !== roomFloorFilter) return false;
+    if (roomTypeFilter !== 'ALL' && r.roomTypeId !== roomTypeFilter) return false;
+    const effectiveView = r.effectiveViewType || r.viewType || r.roomTypeViewType;
+    if (roomViewFilter !== 'ALL' && (effectiveView || 'NONE') !== roomViewFilter) return false;
     if (roomStatusFilter !== 'ALL' && r.status !== roomStatusFilter) return false;
+    if (
+      keywordLower &&
+      !`${r.roomNumber} ${r.roomTypeName || ''} ${r.roomTypeCode || ''} ${r.note || ''}`
+        .toLocaleLowerCase('vi')
+        .includes(keywordLower)
+    ) {
+      return false;
+    }
     return true;
   });
 
-  const handleRoomSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const invalidateRoomQueries = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['adminRoomsFloorPlan'] }),
+      client.invalidateQueries({ queryKey: ['adminRoomSummary'] }),
+      client.invalidateQueries({ queryKey: ['floorPlan'] }),
+      client.invalidateQueries({ queryKey: ['managedRooms'] }),
+      client.invalidateQueries({ queryKey: ['availability'] }),
+      client.invalidateQueries({ queryKey: ['publicRoomTypeRooms'] }),
+    ]);
+  };
+
+  const handleRoomSave = async (data: CreateRoomRequest, id?: string) => {
+    if (id) {
+      const res = await propertyApi.updateRoom(id, data);
+      if (!res.success) throw new Error(res.message || 'Không thể cập nhật thông tin phòng.');
+      onNotice(`Đã cập nhật phòng ${data.roomNumber} thành công!`);
+    } else {
+      const res = await propertyApi.createRoom(data);
+      if (!res.success) throw new Error(res.message || 'Không thể tạo phòng mới.');
+      onNotice(`Đã thêm phòng ${data.roomNumber} thành công!`);
+    }
+    await invalidateRoomQueries();
+    setRoomFormState({ open: false, room: null });
+  };
+
+  const handleRoomActionSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || !selectedRoom) return;
 
     setIsSubmitting(true);
     setFormError('');
@@ -73,17 +129,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
     try {
       const form = new FormData(e.currentTarget);
 
-      if (roomModal === 'create') {
-        const payload: CreateRoomRequest = {
-          roomNumber: String(form.get('roomNumber')).trim(),
-          floor: Number(form.get('floor')),
-          roomTypeId: String(form.get('roomTypeId')),
-          note: String(form.get('note')).trim(),
-        };
-        const res = await propertyApi.createRoom(payload);
-        if (!res.success) throw new Error(res.message || 'Không thể tạo phòng mới.');
-        onNotice(`Đã thêm phòng ${payload.roomNumber} thành công!`);
-      } else if (roomModal === 'status' && selectedRoom) {
+      if (roomModal === 'status') {
         const newStatus = String(form.get('status')) as RoomStatusType;
         const note = String(form.get('note')).trim();
         const res = await propertyApi.updateRoomStatus(selectedRoom.id, {
@@ -96,19 +142,17 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
             ROOM_STATUS_LABELS[newStatus] || newStatus
           }!`
         );
-      } else if (roomModal === 'delete' && selectedRoom) {
+      } else if (roomModal === 'delete') {
         const res = await propertyApi.deleteRoom(selectedRoom.id);
         if (!res.success) throw new Error(res.message || 'Không thể xóa phòng này.');
-        onNotice(`Đã xóa phòng ${selectedRoom.roomNumber} khỏi sơ đồ resort.`);
+        onNotice(`Đã xóa phòng ${selectedRoom.roomNumber} khỏi sơ đồ khách sạn.`);
       }
 
       setRoomModal(null);
       setSelectedRoom(null);
-      await client.invalidateQueries({ queryKey: ['adminRoomsFloorPlan'] });
-      await client.invalidateQueries({ queryKey: ['floorPlan'] });
-      await client.invalidateQueries({ queryKey: ['managedRooms'] });
+      await invalidateRoomQueries();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Thao tác với phòng thất bại.';
+      const msg = getErrorMessage(err, 'Thao tác với phòng thất bại.');
       setFormError(msg);
       onError(msg);
     } finally {
@@ -116,26 +160,47 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
     }
   };
 
+  const previewImages = previewRoom
+    ? previewRoom.effectiveGalleryImages && previewRoom.effectiveGalleryImages.length > 0
+      ? previewRoom.effectiveGalleryImages
+      : collectUniqueImages(
+          previewRoom.effectiveCoverImageUrl || previewRoom.coverImageUrl,
+          previewRoom.galleryImages,
+          previewRoom.roomTypeCoverImageUrl
+        )
+    : [];
+
   return (
     <div className="space-y-4 animate-fadeIn">
       <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2 w-full md:w-auto">
           <Button
             variant="primary"
+            disabled={roomTypesList.length === 0}
             onClick={() => {
-              setSelectedRoom(null);
               setFormError('');
-              setRoomModal('create');
+              setRoomFormState({ open: true, room: null });
             }}
             className="font-black text-xs shadow-sm shadow-blue-500/20 h-10 px-4"
+            title={roomTypesList.length === 0 ? 'Vui lòng tạo ít nhất 1 Loại phòng trước' : undefined}
           >
             <Plus className="w-4 h-4 mr-1.5" /> Thêm Phòng Mới
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          {/* Tìm nhanh số phòng */}
+          <div className="w-full sm:w-40">
+            <Input
+              value={roomKeyword}
+              onChange={(e) => setRoomKeyword(e.target.value)}
+              placeholder="Tìm số phòng..."
+              className="text-xs h-10"
+            />
+          </div>
+
           {/* Lọc theo tầng */}
-          <div className="w-full sm:w-36">
+          <div className="w-full sm:w-32">
             <Select
               value={roomFloorFilter}
               onChange={(e) =>
@@ -152,8 +217,37 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
             />
           </div>
 
-          {/* Lọc theo trạng thái */}
+          {/* Lọc theo loại phòng */}
           <div className="w-full sm:w-44">
+            <Select
+              value={roomTypeFilter}
+              onChange={(e) => setRoomTypeFilter(e.target.value)}
+              options={[
+                { value: 'ALL', label: 'Tất cả loại phòng' },
+                ...roomTypesList.map((rt) => ({
+                  value: rt.id || rt.roomTypeId || '',
+                  label: `${rt.name} (${rt.code})`,
+                })),
+              ]}
+              className="text-xs h-10 font-bold"
+            />
+          </div>
+
+          {/* Lọc theo hướng nhìn (View) */}
+          <div className="w-full sm:w-36">
+            <Select
+              value={roomViewFilter}
+              onChange={(e) => setRoomViewFilter(e.target.value)}
+              options={[
+                { value: 'ALL', label: 'Tất cả hướng nhìn' },
+                ...ROOM_VIEW_OPTIONS,
+              ]}
+              className="text-xs h-10 font-bold"
+            />
+          </div>
+
+          {/* Lọc theo trạng thái */}
+          <div className="w-full sm:w-40">
             <Select
               value={roomStatusFilter}
               onChange={(e) => setRoomStatusFilter(e.target.value)}
@@ -191,9 +285,9 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Số phòng</TableHead>
-                <TableHead>Tầng</TableHead>
-                <TableHead>Hạng phòng</TableHead>
+                <TableHead>Ảnh & Số phòng</TableHead>
+                <TableHead>Tầng & Hướng nhìn</TableHead>
+                <TableHead>Loại phòng</TableHead>
                 <TableHead>Trạng thái vận hành</TableHead>
                 <TableHead>Ghi chú kỹ thuật</TableHead>
                 <TableHead className="text-right">Thao tác</TableHead>
@@ -201,18 +295,87 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
             </TableHeader>
             <TableBody>
               {filteredRooms.map((room) => {
+                const thumbUrl = resolveMediaUrl(
+                  room.effectiveCoverImageUrl || room.coverImageUrl || room.roomTypeCoverImageUrl
+                );
+                const hasCustomMedia =
+                  Boolean(room.coverImageUrl) || (room.galleryImages?.length ?? 0) > 0;
+                const photoCount =
+                  room.effectiveGalleryImages?.length ||
+                  collectUniqueImages(
+                    room.effectiveCoverImageUrl || room.coverImageUrl,
+                    room.galleryImages,
+                    room.roomTypeCoverImageUrl
+                  ).length;
+
                 return (
                   <TableRow key={room.id} className="hover:bg-slate-50/80 transition-colors">
                     <TableCell>
-                      <span className="w-10 h-10 rounded-xl bg-slate-900 text-white font-mono font-black text-sm flex items-center justify-center shadow-xs">
-                        {room.roomNumber}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRoom(room)}
+                          className="relative w-16 h-12 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 group cursor-pointer"
+                          title="Bấm để xem ảnh phòng"
+                        >
+                          {thumbUrl ? (
+                            <img
+                              src={thumbUrl}
+                              alt={`Phòng ${room.roomNumber}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-slate-400">
+                              <BedDouble className="w-4 h-4" />
+                            </div>
+                          )}
+                          {photoCount > 1 && (
+                            <span className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-slate-950/75 text-white text-[9px] font-bold">
+                              +{photoCount - 1}
+                            </span>
+                          )}
+                        </button>
+                        <div>
+                          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono font-black text-xs shadow-xs">
+                            {room.roomNumber}
+                          </span>
+                          <div className="mt-1">
+                            {hasCustomMedia ? (
+                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                Ảnh riêng
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-medium text-slate-400">
+                                Theo Loại phòng
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </TableCell>
 
                     <TableCell>
-                      <span className="font-bold text-xs text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
-                        Tầng {room.floor}
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="font-bold text-xs text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
+                          Tầng {room.floor}
+                        </span>
+                        {(() => {
+                          const effView = room.effectiveViewType || room.viewType || room.roomTypeViewType;
+                          if (!effView) {
+                            return <span className="text-[10px] text-slate-400">Chưa gắn view</span>;
+                          }
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${ROOM_VIEW_BADGE_STYLES[effView]}`}
+                              title={room.viewType ? 'Hướng nhìn riêng của phòng' : 'Kế thừa từ Loại phòng'}
+                            >
+                              <Eye className="w-3 h-3" />
+                              {ROOM_VIEW_LABELS[effView]}
+                              {room.viewType ? ' · Riêng' : ''}
+                            </span>
+                          );
+                        })()}
+                      </div>
                     </TableCell>
 
                     <TableCell>
@@ -262,12 +425,22 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => setPreviewRoom(room)}
+                          className="h-8 px-2 text-xs"
+                          title="Xem thư viện ảnh phòng"
+                        >
+                          <Images className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => {
-                            setRoomToEdit(room);
+                            setRoomFormState({ open: true, room });
                             setFormError('');
                           }}
+                          className="h-8 text-xs font-bold"
                         >
-                          Sửa phòng
+                          Sửa / Đổi ảnh
                         </Button>
                         <Button
                           size="sm"
@@ -281,7 +454,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
                           title="Chuyển trạng thái bảo trì / kỹ thuật"
                         >
                           <Wrench className="w-3.5 h-3.5 mr-1 text-amber-600" />
-                          Bảo trì / Đổi TT
+                          Đổi TT
                         </Button>
 
                         <Button
@@ -315,88 +488,72 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
         )}
       </div>
 
-      {/* MODAL SỬA PHÒNG BẰNG ROOM_FORM_MODAL */}
-      {roomToEdit && (
+      {/* MODAL THÊM / SỬA PHÒNG + ĐỔI ẢNH */}
+      {roomFormState.open && (
         <RoomFormModal
           isOpen
-          initialData={roomToEdit}
+          initialData={roomFormState.room}
           roomTypes={roomTypesList}
-          onClose={() => setRoomToEdit(null)}
-          onSubmit={async (data, id) => {
-            if (!id) throw new Error('Thiếu mã phòng.');
-            const res = await propertyApi.updateRoom(id, data);
-            if (!res.success) throw new Error(res.message);
-            onNotice('Đã cập nhật thông tin phòng thành công.');
-            await client.invalidateQueries({ queryKey: ['adminRoomsFloorPlan'] });
-            await client.invalidateQueries({ queryKey: ['floorPlan'] });
-            await client.invalidateQueries({ queryKey: ['managedRooms'] });
-            setRoomToEdit(null);
-          }}
+          onClose={() => setRoomFormState({ open: false, room: null })}
+          onSubmit={handleRoomSave}
         />
       )}
 
-      {/* MODAL THÊM / ĐỔI TRẠNG THÁI / XÓA PHÒNG */}
+      {/* MODAL XEM THƯ VIỆN ẢNH PHÒNG */}
+      <Modal
+        isOpen={previewRoom !== null}
+        onClose={() => setPreviewRoom(null)}
+        title={previewRoom ? `Hình ảnh Phòng ${previewRoom.roomNumber} · ${previewRoom.roomTypeName}` : ''}
+        maxWidth="lg"
+      >
+        {previewRoom && (
+          <div className="space-y-4">
+            <RoomGalleryViewer
+              images={previewImages}
+              alt={`Phòng ${previewRoom.roomNumber}`}
+              badgeText={
+                previewRoom.coverImageUrl || (previewRoom.galleryImages?.length ?? 0) > 0
+                  ? `Ảnh riêng phòng ${previewRoom.roomNumber}`
+                  : `Ảnh theo loại phòng ${previewRoom.roomTypeName}`
+              }
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
+              <span>
+                Tầng <strong>{previewRoom.floor}</strong> · Ghi chú:{' '}
+                <span className="italic">{previewRoom.note || 'Không có'}</span>
+              </span>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  const target = previewRoom;
+                  setPreviewRoom(null);
+                  setRoomFormState({ open: true, room: target });
+                }}
+              >
+                Chỉnh sửa & Đổi ảnh phòng này
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* MODAL ĐỔI TRẠNG THÁI / XÓA PHÒNG */}
       <Modal
         isOpen={roomModal !== null}
         onClose={() => {
           if (!isSubmitting) setRoomModal(null);
         }}
         title={
-          roomModal === 'create'
-            ? 'Thêm Số Phòng Mới Vào Sơ Đồ'
-            : roomModal === 'status'
+          roomModal === 'status'
             ? `Chuyển Trạng Thái Phòng ${selectedRoom?.roomNumber}`
             : `Xác Nhận Xóa Phòng ${selectedRoom?.roomNumber}`
         }
         maxWidth="md"
       >
-        {roomModal && (
-          <form onSubmit={handleRoomSubmit} className="space-y-4">
-            {roomModal === 'create' && (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    name="roomNumber"
-                    label="Số phòng"
-                    placeholder="VD: 101, 203..."
-                    required
-                  />
-                  <Input
-                    name="floor"
-                    type="number"
-                    label="Tầng"
-                    placeholder="VD: 1, 2, 3..."
-                    defaultValue={1}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Thuộc Hạng Phòng
-                  </label>
-                  <select
-                    name="roomTypeId"
-                    required
-                    className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {roomTypesList.map((rt) => (
-                      <option key={rt.id || rt.code} value={rt.id || rt.roomTypeId}>
-                        {rt.name} ({rt.code}) — {formatCurrency(rt.basePrice)}/đêm
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <Input
-                  name="note"
-                  label="Ghi chú kỹ thuật (Tùy chọn)"
-                  placeholder="VD: Hướng biển, ban công rộng..."
-                />
-              </>
-            )}
-
-            {roomModal === 'status' && selectedRoom && (
+        {roomModal && selectedRoom && (
+          <form onSubmit={handleRoomActionSubmit} className="space-y-4">
+            {roomModal === 'status' && (
               <>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -424,7 +581,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
               </>
             )}
 
-            {roomModal === 'delete' && selectedRoom && (
+            {roomModal === 'delete' && (
               <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-900 space-y-2">
                 <p className="font-bold">Xác nhận xóa phòng {selectedRoom.roomNumber}?</p>
                 <p>
@@ -449,11 +606,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
                 variant={roomModal === 'delete' ? 'danger' : 'primary'}
                 isLoading={isSubmitting}
               >
-                {roomModal === 'create'
-                  ? 'Thêm Phòng'
-                  : roomModal === 'status'
-                  ? 'Cập Nhật Trạng Thái'
-                  : 'Xóa Phòng'}
+                {roomModal === 'status' ? 'Cập Nhật Trạng Thái' : 'Xóa Phòng'}
               </Button>
             </div>
           </form>

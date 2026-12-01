@@ -6,87 +6,90 @@ Bảng được tạo từ controller Java, các lời gọi HTTP trong frontend
 
 | API chuẩn hóa | Controller | Lời gọi HTTP trong frontend | Swagger đang chạy |
 |---|---|---|---|
-| `DELETE /api/users/{param}` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Chưa xác minh |
-| `DELETE /api/v1/guests/{param}` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `DELETE /api/v1/guests/{param}/blacklist` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `DELETE /api/v1/room-categories/{param}` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `DELETE /api/v1/room-types/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `DELETE /api/v1/rooms/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/users/{param}` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Chưa xác minh |
-| `GET /api/users/me` | UserController.java | src/pages/GuestAccountPage.tsx | Chưa xác minh |
-| `GET /api/users/staff` | UserController.java | src/features/housekeeping/components/CreateCleaningTask.tsx<br>src/pages/StaffManagementPage.tsx | Chưa xác minh |
-| `GET /api/users/staff/all` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Chưa xác minh |
-| `GET /api/v1/billing/bills/{param}` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `GET /api/v1/billing/shift-report` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `GET /api/v1/billing/vnpay-ipn` | BillingController.java | Webhook VNPAY gọi server; không có nút frontend | Chưa xác minh |
-| `GET /api/v1/billing/vnpay-return` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings/{param}` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings/{param}/suggested-rooms` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings/availability` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings/code/{param}` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings/my` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/bookings/my/{param}` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `GET /api/v1/guests` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `GET /api/v1/guests/{param}` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `GET /api/v1/guests/{param}/bookings` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `GET /api/v1/guests/lookup` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `GET /api/v1/guests/lookup/phone` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `GET /api/v1/guests/me` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `GET /api/v1/housekeeping/summary` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Chưa xác minh |
-| `GET /api/v1/housekeeping/tasks` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Chưa xác minh |
-| `GET /api/v1/housekeeping/tasks/{param}` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Chưa xác minh |
-| `GET /api/v1/reports/occupancy` | ReportController.java | src/features/report/services/reportApi.ts | Chưa xác minh |
-| `GET /api/v1/reports/revenue` | ReportController.java | src/features/report/services/reportApi.ts | Chưa xác minh |
-| `GET /api/v1/reports/revenue-by-room-type` | ReportController.java | src/features/report/services/reportApi.ts | Chưa xác minh |
-| `GET /api/v1/room-categories` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/room-categories/{param}` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/room-categories/admin` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/room-types` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/room-types/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/room-types/admin` | RoomTypeController.java | src/pages/admin/AdminRoomTypesTab.tsx | Chưa xác minh |
-| `GET /api/v1/room-types/code/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/room-types/filter` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/rooms` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/rooms/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/rooms/available` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/rooms/floor-plan` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/rooms/number/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `GET /api/v1/rooms/summary` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `PATCH /api/users/{param}/status` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Chưa xác minh |
-| `PATCH /api/v1/guests/{param}/blacklist` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `PATCH /api/v1/housekeeping/tasks/{param}/complete` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Chưa xác minh |
-| `PATCH /api/v1/housekeeping/tasks/{param}/start` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Chưa xác minh |
-| `PATCH /api/v1/rooms/{param}/status` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `POST /api/auth/login` | AuthController.java | src/features/auth/services/authApi.ts | Chưa xác minh |
-| `POST /api/auth/refresh-token` | AuthController.java | src/features/auth/services/authApi.ts | Chưa xác minh |
-| `POST /api/auth/register` | AuthController.java | src/features/auth/services/authApi.ts | Chưa xác minh |
-| `POST /api/users/staff` | UserController.java | src/pages/admin/AdminStaffTab.tsx<br>src/pages/StaffManagementPage.tsx | Chưa xác minh |
-| `POST /api/v1/billing/charges` | BillingController.java | src/features/billing/services/billingApi.ts<br>src/features/frontoffice/services/frontofficeApi.ts | Chưa xác minh |
-| `POST /api/v1/billing/deposits` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `POST /api/v1/billing/payments` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `POST /api/v1/billing/refunds` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `POST /api/v1/billing/vnpay/create-payment-url` | BillingController.java | src/features/billing/services/billingApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings/{param}/cancel` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings/{param}/check-in` | BookingController.java | src/features/frontoffice/services/frontofficeApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings/{param}/check-out` | BookingController.java | src/features/frontoffice/services/frontofficeApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings/{param}/no-show` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings/my` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `POST /api/v1/bookings/my/{param}/cancel` | BookingController.java | src/features/booking/services/bookingApi.ts | Chưa xác minh |
-| `POST /api/v1/guests` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `POST /api/v1/housekeeping/tasks` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Chưa xác minh |
-| `POST /api/v1/room-categories` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `POST /api/v1/room-types` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `POST /api/v1/rooms` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `PUT /api/users/{param}/profile` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Chưa xác minh |
-| `PUT /api/users/{param}/roles` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Chưa xác minh |
-| `PUT /api/users/me` | UserController.java | src/features/auth/components/AccountSettings.tsx | Chưa xác minh |
-| `PUT /api/users/me/change-password` | UserController.java | src/features/auth/components/AccountSettings.tsx | Chưa xác minh |
-| `PUT /api/v1/guests/{param}` | GuestController.java | src/features/guest/services/guestApi.ts | Chưa xác minh |
-| `PUT /api/v1/room-categories/{param}` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `PUT /api/v1/room-types/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
-| `PUT /api/v1/rooms/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Chưa xác minh |
+| `DELETE /api/users/{param}` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
+| `DELETE /api/v1/guests/{param}` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `DELETE /api/v1/guests/{param}/blacklist` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `DELETE /api/v1/room-categories/{param}` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
+| `DELETE /api/v1/room-types/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `DELETE /api/v1/rooms/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/users/{param}` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
+| `GET /api/users/me` | UserController.java | src/pages/BookingPage.tsx<br>src/pages/GuestAccountPage.tsx | Có |
+| `GET /api/users/staff` | UserController.java | src/features/housekeeping/components/CreateCleaningTask.tsx<br>src/pages/StaffManagementPage.tsx | Có |
+| `GET /api/users/staff/all` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
+| `GET /api/v1/billing/bills/{param}` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `GET /api/v1/billing/shift-report` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `GET /api/v1/billing/vnpay-ipn` | BillingController.java | Webhook VNPAY gọi server; không có nút frontend | Có |
+| `GET /api/v1/billing/vnpay-return` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `GET /api/v1/bookings` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/bookings/{param}` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/bookings/{param}/suggested-rooms` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/bookings/availability` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/bookings/code/{param}` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/bookings/my` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/bookings/my/{param}` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `GET /api/v1/guests` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `GET /api/v1/guests/{param}` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `GET /api/v1/guests/{param}/bookings` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `GET /api/v1/guests/lookup` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `GET /api/v1/guests/lookup/phone` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `GET /api/v1/guests/me` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `GET /api/v1/housekeeping/summary` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
+| `GET /api/v1/housekeeping/tasks` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
+| `GET /api/v1/housekeeping/tasks/{param}` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
+| `GET /api/v1/reports/occupancy` | ReportController.java | src/features/report/services/reportApi.ts | Có |
+| `GET /api/v1/reports/revenue` | ReportController.java | src/features/report/services/reportApi.ts | Có |
+| `GET /api/v1/reports/revenue-by-room-type` | ReportController.java | src/features/report/services/reportApi.ts | Có |
+| `GET /api/v1/room-categories` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-categories/{param}` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-categories/admin` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-types` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-types/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-types/{param}/rooms` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-types/admin` | RoomTypeController.java | src/pages/admin/AdminRoomTypesTab.tsx | Có |
+| `GET /api/v1/room-types/code/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/room-types/filter` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/rooms` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/rooms/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/rooms/available` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/rooms/floor-plan` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/rooms/number/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/rooms/summary` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `PATCH /api/users/{param}/status` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
+| `PATCH /api/v1/guests/{param}/blacklist` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `PATCH /api/v1/housekeeping/tasks/{param}/complete` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
+| `PATCH /api/v1/housekeeping/tasks/{param}/start` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
+| `PATCH /api/v1/rooms/{param}/status` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `POST /api/auth/login` | AuthController.java | src/features/auth/services/authApi.ts | Có |
+| `POST /api/auth/refresh-token` | AuthController.java | src/features/auth/services/authApi.ts | Có |
+| `POST /api/auth/register` | AuthController.java | src/features/auth/services/authApi.ts | Có |
+| `POST /api/users/staff` | UserController.java | src/pages/admin/AdminStaffTab.tsx<br>src/pages/StaffManagementPage.tsx | Có |
+| `POST /api/v1/billing/charges` | BillingController.java | src/features/billing/services/billingApi.ts<br>src/features/frontoffice/services/frontofficeApi.ts | Có |
+| `POST /api/v1/billing/deposits` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `POST /api/v1/billing/payments` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `POST /api/v1/billing/refunds` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `POST /api/v1/billing/vnpay/create-payment-url` | BillingController.java | src/features/billing/services/billingApi.ts | Có |
+| `POST /api/v1/bookings` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `POST /api/v1/bookings/{param}/cancel` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `POST /api/v1/bookings/{param}/check-in` | BookingController.java | src/features/frontoffice/services/frontofficeApi.ts | Có |
+| `POST /api/v1/bookings/{param}/check-out` | BookingController.java | src/features/frontoffice/services/frontofficeApi.ts | Có |
+| `POST /api/v1/bookings/{param}/no-show` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `POST /api/v1/bookings/my` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `POST /api/v1/bookings/my/{param}/cancel` | BookingController.java | src/features/booking/services/bookingApi.ts | Có |
+| `POST /api/v1/guests` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `POST /api/v1/housekeeping/tasks` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
+| `POST /api/v1/property-media/room-images` | RoomMediaController.java | src/features/property/services/propertyApi.ts | Có |
+| `POST /api/v1/property-media/room-images/batch` | RoomMediaController.java | src/features/property/services/propertyApi.ts | Có |
+| `POST /api/v1/room-categories` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
+| `POST /api/v1/room-types` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `POST /api/v1/rooms` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `PUT /api/users/{param}/profile` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
+| `PUT /api/users/{param}/roles` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
+| `PUT /api/users/me` | UserController.java | src/features/auth/components/AccountSettings.tsx | Có |
+| `PUT /api/users/me/change-password` | UserController.java | src/features/auth/components/AccountSettings.tsx | Có |
+| `PUT /api/v1/guests/{param}` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
+| `PUT /api/v1/room-categories/{param}` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
+| `PUT /api/v1/room-types/{param}` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
+| `PUT /api/v1/rooms/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
 
 ## Lời gọi frontend chưa có controller trong source
 

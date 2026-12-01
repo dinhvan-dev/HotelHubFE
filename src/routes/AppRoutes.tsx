@@ -20,6 +20,7 @@ import { useAuthStore, selectUserRoles } from '../stores';
 import { HomePage } from '../pages/HomePage';
 import { HotelPage } from '../pages/HotelPage';
 import { RoomsPage } from '../pages/RoomsPage';
+import { RoomDetailPage } from '../pages/RoomDetailPage';
 import { BookingPage } from '../pages/BookingPage';
 import { LoginForm } from '../features/auth/components/LoginForm';
 import { RegisterForm } from '../features/auth/components/RegisterForm';
@@ -83,6 +84,7 @@ export const AppRoutes: React.FC = () => {
       <Route element={<GuestLayout />}>
         <Route path="/" element={<RootIndexRoute />} />
         <Route path="/rooms" element={<RoomsPage />} />
+        <Route path="/rooms/:roomTypeId" element={<RoomDetailPage />} />
         <Route path="/hotel" element={<HotelPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/account" element={<GuestAccountPage />} />

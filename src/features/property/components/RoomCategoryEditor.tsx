@@ -5,22 +5,26 @@ import type { RoomCategoryResponse } from '../types/room.types';
 import { Modal } from '../../../components/ui/Modal';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { RoomImageManager } from './RoomImageManager';
+import { getErrorMessage } from '../../../utils/errorHandler';
 
 export function RoomCategoryEditor({ category }: { category?: RoomCategoryResponse }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState('');
+  const [coverImageUrl, setCoverImageUrl] = useState(category?.coverImageUrl || '');
   const client = useQueryClient();
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || isUploading) return;
     const form = new FormData(event.currentTarget);
     const code = String(form.get('code') || '').trim().toUpperCase();
     const name = String(form.get('name') || '').trim();
     const tierLevel = Number(form.get('tierLevel')) || 1;
     const description = String(form.get('description') || '').trim();
-    const coverImageUrl = String(form.get('coverImageUrl') || '').trim();
+    const trimmedCover = coverImageUrl.trim();
     const active = form.get('active') === 'on';
 
     setBusy(true);
@@ -32,7 +36,7 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
             name,
             tierLevel,
             description: description || undefined,
-            coverImageUrl: coverImageUrl || undefined,
+            coverImageUrl: trimmedCover || undefined,
             active,
           })
         : await propertyApi.createRoomCategory({
@@ -40,7 +44,7 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
             name,
             tierLevel,
             description: description || undefined,
-            coverImageUrl: coverImageUrl || undefined,
+            coverImageUrl: trimmedCover || undefined,
             active,
           });
       if (!res.success) throw new Error(res.message);
@@ -51,7 +55,7 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
       await client.invalidateQueries({ queryKey: ['availability'] });
       setOpen(false);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Không lưu được hạng phòng.');
+      setError(getErrorMessage(failure, 'Không lưu được hạng phòng.'));
     } finally {
       setBusy(false);
     }
@@ -64,6 +68,7 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
         size="sm"
         onClick={() => {
           setError('');
+          setCoverImageUrl(category?.coverImageUrl || '');
           setOpen(true);
         }}
       >
@@ -72,7 +77,7 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
       <Modal
         isOpen={open}
         onClose={() => {
-          if (!busy) setOpen(false);
+          if (!busy && !isUploading) setOpen(false);
         }}
         title={category ? `Chỉnh sửa hạng phòng: ${category.name}` : 'Thêm hạng phòng mới'}
       >
@@ -110,13 +115,13 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
               required
               maxLength={100}
             />
-            <Input
-              id="cat-cover"
-              name="coverImageUrl"
-              label="Ảnh đại diện URL (Tùy chọn)"
-              placeholder="https://..."
-              defaultValue={category?.coverImageUrl}
-              maxLength={500}
+            <RoomImageManager
+              coverLabel="Ảnh đại diện Hạng phòng (Tùy chọn)"
+              coverImageUrl={coverImageUrl}
+              onCoverChange={setCoverImageUrl}
+              onUploadingChange={setIsUploading}
+              showGallery={false}
+              disabled={busy}
             />
             <div>
               <label htmlFor="cat-desc" className="block text-xs font-bold text-slate-700 mb-1">
@@ -151,10 +156,10 @@ export function RoomCategoryEditor({ category }: { category?: RoomCategoryRespon
               </p>
             )}
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={busy || isUploading}>
                 Hủy
               </Button>
-              <Button type="submit" isLoading={busy}>
+              <Button type="submit" isLoading={busy} disabled={isUploading}>
                 Lưu hạng phòng
               </Button>
             </div>

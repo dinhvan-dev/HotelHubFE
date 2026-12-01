@@ -32,10 +32,10 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatusType, RoomStatusConfig> = {
   },
   [RoomStatus.MAINTENANCE]: {
     label: ROOM_STATUS_LABELS[RoomStatus.MAINTENANCE],
-    badgeClass: 'bg-slate-200 text-slate-800 border-slate-300',
-    bgClass: 'bg-slate-100',
-    borderClass: 'border-slate-400',
-    textClass: 'text-slate-600',
+    badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
+    bgClass: 'bg-orange-50',
+    borderClass: 'border-orange-400',
+    textClass: 'text-orange-800',
   },
   [RoomStatus.OUT_OF_SERVICE]: {
     label: ROOM_STATUS_LABELS[RoomStatus.OUT_OF_SERVICE],

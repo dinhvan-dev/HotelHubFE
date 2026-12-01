@@ -71,6 +71,20 @@ async function run() {
   response = { success: true, data: { bookingId: 'b-1', itemSuggestions: [] } };
   await bookingApi.getSuggestedRooms('b-1');
   assert.equal(calls.at(-1).args[0], '/api/v1/bookings/b-1/suggested-rooms');
-  console.log('PASS: DTO adaptation, request paths/payloads, room categories, guest self-service, auto-assign, no-show, deposit, refund, guest history and VNPAY callback.');
+  response = { success: true, data: { url: '/hotelhub/uploads/rooms/a.png', filename: 'a.png', contentType: 'image/png', size: 12 } };
+  await propertyApi.uploadRoomImage(new Blob(['img'], { type: 'image/png' }));
+  assert.equal(calls.at(-1).method, 'post');
+  assert.equal(calls.at(-1).args[0], '/api/v1/property-media/room-images');
+  assert.ok(calls.at(-1).args[1] instanceof FormData);
+  response = { success: true, data: [] };
+  await propertyApi.uploadRoomImagesBatch([new Blob(['img1'], { type: 'image/png' }), new Blob(['img2'], { type: 'image/png' })]);
+  assert.equal(calls.at(-1).method, 'post');
+  assert.equal(calls.at(-1).args[0], '/api/v1/property-media/room-images/batch');
+  assert.ok(calls.at(-1).args[1] instanceof FormData);
+  await propertyApi.getPublicRoomsByRoomType('rt-1', 'OCEAN');
+  assert.equal(calls.at(-1).method, 'get');
+  assert.equal(calls.at(-1).args[0], '/api/v1/room-types/rt-1/rooms');
+  assert.deepEqual(calls.at(-1).args[1].params, { viewType: 'OCEAN' });
+  console.log('PASS: DTO adaptation, request paths/payloads, room categories, room media upload, guest self-service, auto-assign, no-show, deposit, refund, guest history and VNPAY callback.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

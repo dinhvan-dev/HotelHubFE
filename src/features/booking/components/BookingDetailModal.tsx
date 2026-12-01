@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
+import { formatRoomViewLabel } from '../../../constants/roomView';
 import type { BookingDetailResponse } from '../types/booking.types';
 import {
   Calendar,
@@ -175,6 +176,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
 
           {/* Sở thích xếp phòng */}
           {((booking.floorPreference && booking.floorPreference !== 'ANY') ||
+            Boolean(booking.viewPreference) ||
             booking.preferQuietRoom ||
             booking.preferAdjacentRooms) && (
             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -187,6 +189,11 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
               {booking.floorPreference === 'LOW' && (
                 <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold">
                   Ưu tiên tầng thấp
+                </span>
+              )}
+              {formatRoomViewLabel(booking.viewPreference) && (
+                <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold">
+                  Ưu tiên {formatRoomViewLabel(booking.viewPreference)}
                 </span>
               )}
               {booking.preferQuietRoom && (

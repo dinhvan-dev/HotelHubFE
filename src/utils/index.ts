@@ -8,3 +8,4 @@ export * from './debounce';
 export * from './optionsHelper';
 export * from './roomStatusHelper';
 export * from './statusStyleHelper';
+export * from './mediaUrl';

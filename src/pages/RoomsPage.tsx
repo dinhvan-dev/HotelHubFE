@@ -3,11 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { EditorialRoomCard } from '../components/common/Hospitality';
 import { RoomTypeDetails } from '../features/property/components/RoomTypeDetails';
 import { propertyApi } from '../features/property/services/propertyApi';
+import { ROOM_VIEW_OPTIONS } from '../constants/roomView';
 import { useDocumentTitle } from '../hooks';
 
 export function RoomsPage() {
-  useDocumentTitle('Hạng phòng | HotelHub Resort & Spa');
+  useDocumentTitle('Loại phòng | HotelHub Resort & Spa');
   const [category, setCategory] = useState('');
+  const [viewType, setViewType] = useState('');
   const [keyword, setKeyword] = useState('');
   const [occupancy, setOccupancy] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -30,6 +32,7 @@ export function RoomsPage() {
   const search = keyword.trim().toLocaleLowerCase('vi');
   const results = (rooms.data?.data ?? []).filter((room) =>
     room.active !== false &&
+    (!viewType || room.viewType === viewType) &&
     (!search || [room.name, room.code, room.bedConfiguration].some((value) => value?.toLocaleLowerCase('vi').includes(search))) &&
     (!occupancy || room.maxOccupancy + (room.extraAdultsAllowed ?? 0) >= Number(occupancy)) &&
     (!maxPrice || room.basePrice <= Number(maxPrice))
@@ -39,16 +42,20 @@ export function RoomsPage() {
     <div className="room-catalog">
       <section className="room-catalog__intro">
         <div className="site-container">
-          <h1>Hạng phòng nghỉ dưỡng</h1>
-          <p>Tìm không gian lưu trú theo hạng phòng, cấu hình giường và số khách.</p>
+          <h1>Danh mục phòng nghỉ dưỡng</h1>
+          <p>Tìm không gian lưu trú theo hạng phòng, hướng nhìn, kiểu giường và số khách.</p>
         </div>
       </section>
-      <section className="site-container room-catalog__content" aria-label="Danh sách hạng phòng">
+      <section className="site-container room-catalog__content" aria-label="Danh sách loại phòng">
         <div className="room-catalog__filters">
           <label>Tìm phòng <input type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Tên, mã phòng hoặc kiểu giường" /></label>
           <label>Hạng phòng <select value={category} onChange={(event) => setCategory(event.target.value)}>
             <option value="">Tất cả hạng phòng</option>
             {categories.data?.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+          <label>Hướng nhìn <select value={viewType} onChange={(event) => setViewType(event.target.value)}>
+            <option value="">Tất cả hướng nhìn</option>
+            {ROOM_VIEW_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
           </select></label>
           <label>Sức chứa <select value={occupancy} onChange={(event) => setOccupancy(event.target.value)}>
             <option value="">Tất cả số khách</option>

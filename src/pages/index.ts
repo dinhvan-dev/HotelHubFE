@@ -1,5 +1,6 @@
 export * from './HomePage';
 export * from './RoomsPage';
+export * from './RoomDetailPage';
 export * from './BookingPage';
 export * from './DashboardOverview';
 export * from './FrontOfficePage';

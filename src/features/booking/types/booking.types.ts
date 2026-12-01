@@ -1,4 +1,5 @@
 import type { BookingStatusType, SourceTypeKey } from '../constants/bookingStatus';
+import type { RoomViewType } from '../../../constants/roomView';
 import type { BaseEntity, MoneyAmount, ISODateString, ISODateTimeString } from '../../../types/api.types';
 import type { RoomResponse } from '../../property/types/room.types';
 
@@ -13,12 +14,14 @@ export interface RoomAvailabilityResponse {
   roomCategoryName?: string;
   tierLevel?: number;
   bedConfiguration?: string;
+  viewType?: RoomViewType;
   availableCount: number;
   totalCount?: number;
   totalRoomsCount?: number;
   pricePerNight: MoneyAmount;
   coverImageUrl?: string;
   imageUrl?: string;
+  galleryImages?: string[];
   maxOccupancy?: number;
   extraAdultsAllowed?: number;
   extraChildrenAllowed?: number;
@@ -45,6 +48,7 @@ export interface BookingCreateRequest {
   depositAmount?: MoneyAmount;
   sourceType?: SourceTypeKey;
   floorPreference?: FloorPreference;
+  viewPreference?: RoomViewType;
   preferAdjacentRooms?: boolean;
   preferQuietRoom?: boolean;
   waitForOnlinePayment?: boolean;
@@ -64,6 +68,7 @@ export interface GuestBookingCreateRequest {
   idType?: 'CITIZEN_ID' | 'PASSPORT' | 'DRIVER_LICENSE';
   idNumber?: string;
   floorPreference?: FloorPreference;
+  viewPreference?: RoomViewType;
   preferAdjacentRooms?: boolean;
   preferQuietRoom?: boolean;
   specialRequests?: string;
@@ -126,6 +131,7 @@ export interface BookingResponse extends Partial<BaseEntity> {
   status: BookingStatusType;
   sourceType?: SourceTypeKey;
   floorPreference?: FloorPreference;
+  viewPreference?: RoomViewType;
   preferAdjacentRooms?: boolean;
   preferQuietRoom?: boolean;
   totalAmount: MoneyAmount;
@@ -161,6 +167,7 @@ export interface AutoAssignSuggestionResponse {
   bookingId: string;
   bookingCode: string;
   floorPreference?: FloorPreference;
+  viewPreference?: RoomViewType;
   preferAdjacentRooms?: boolean;
   preferQuietRoom?: boolean;
   specialRequests?: string;

@@ -12,8 +12,11 @@ import type {
   FloorPlanResponse,
   RoomSummaryResponse,
   CreateRoomRequest,
+  RoomImageUploadResponse,
+  PublicRoomShowcaseResponse,
 } from '../types/room.types';
 import type { RoomStatusType } from '../../../constants/roomStatus';
+import type { RoomViewType } from '../../../constants/roomView';
 
 export const propertyApi = {
   // 0. Quản lý Hạng phòng (Room Categories)
@@ -51,6 +54,15 @@ export const propertyApi = {
   // 1. Quản lý Loại phòng (Room Types)
   getRoomTypeById: (id: string): Promise<ApiResponse<RoomTypeResponse>> =>
     http.get<RoomTypeResponse>(API_ENDPOINTS.PROPERTY.ROOM_TYPE_BY_ID(id)),
+  getPublicRoomsByRoomType: (
+    roomTypeId: string,
+    viewType?: RoomViewType,
+    config?: AxiosRequestConfig
+  ): Promise<ApiResponse<PublicRoomShowcaseResponse[]>> =>
+    http.get<PublicRoomShowcaseResponse[]>(API_ENDPOINTS.PROPERTY.ROOM_TYPE_PUBLIC_ROOMS(roomTypeId), {
+      ...config,
+      params: viewType ? { viewType } : undefined,
+    }),
   getRoomTypeByCode: (code: string): Promise<ApiResponse<RoomTypeResponse>> =>
     http.get<RoomTypeResponse>(API_ENDPOINTS.PROPERTY.ROOM_TYPE_BY_CODE(code)),
   filterRoomTypes: (params: {
@@ -173,5 +185,30 @@ export const propertyApi = {
 
   deleteRoom: (id: string, config?: AxiosRequestConfig): Promise<ApiResponse<void>> => {
     return http.delete<void>(API_ENDPOINTS.PROPERTY.ROOM_BY_ID(id), config);
+  },
+
+  // 5. Tải ảnh phòng & thư viện ảnh lên máy chủ
+  uploadRoomImage: (
+    file: File,
+    config?: AxiosRequestConfig
+  ): Promise<ApiResponse<RoomImageUploadResponse>> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return http.post<RoomImageUploadResponse>(API_ENDPOINTS.PROPERTY.UPLOAD_ROOM_IMAGE, formData, {
+      timeout: 30000,
+      ...config,
+    });
+  },
+
+  uploadRoomImagesBatch: (
+    files: File[],
+    config?: AxiosRequestConfig
+  ): Promise<ApiResponse<RoomImageUploadResponse[]>> => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    return http.post<RoomImageUploadResponse[]>(API_ENDPOINTS.PROPERTY.UPLOAD_ROOM_IMAGES_BATCH, formData, {
+      timeout: 60000,
+      ...config,
+    });
   },
 };

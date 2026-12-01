@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BedDouble, Building2, CreditCard } from 'lucide-react';
@@ -18,6 +18,7 @@ import { bookingRequestItems, expandSelectedRooms, fitsGuests, makeSelectedRoom,
 import { bookingApi } from '../features/booking/services/bookingApi';
 import { nextStayDay, validStay } from '../features/booking/stayDates';
 import type { BookingDetailResponse, RoomAvailabilityResponse } from '../features/booking/types/booking.types';
+import { formatRoomViewLabel } from '../constants/roomView';
 import { billingApi } from '../features/billing/services/billingApi';
 import { guestApi } from '../features/guest/services/guestApi';
 import { propertyApi } from '../features/property/services/propertyApi';
@@ -73,14 +74,13 @@ export function BookingPage() {
       ? { checkInDate: checkIn, checkOutDate: checkOut }
       : { checkInDate: today, checkOutDate: nextStayDay(today) };
   });
-  const [searched, setSearched] = useState(() =>
-    validStay(searchParams.get('checkIn') ?? currentDraft?.checkInDate ?? '', searchParams.get('checkOut') ?? currentDraft?.checkOutDate ?? '')
-  );
+  const [searched, setSearched] = useState(true);
   const [guests, setGuests] = useState<GuestCount>(() => ({
     adults: validGuestCount(searchParams.get('adults'), 1, 6, currentDraft?.searchAdults ?? currentDraft?.items[0]?.adults ?? 2),
     children: validGuestCount(searchParams.get('children'), 0, 4, currentDraft?.searchChildren ?? currentDraft?.items[0]?.children ?? 0),
   }));
   const [preferredRoom] = useState(() => searchParams.get('roomTypeId'));
+  const autoSelectedPreferredRef = useRef(false);
   const [step, setStep] = useState<Step>('rooms');
   const [resumeId, setResumeId] = useState(() => readPendingBooking(user?.id));
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -135,6 +135,7 @@ export function BookingPage() {
   };
   const preferences = {
     floorPreference: currentDraft?.floorPreference ?? 'ANY',
+    viewPreference: currentDraft?.viewPreference,
     preferQuietRoom: Boolean(currentDraft?.preferQuietRoom),
     preferAdjacentRooms: Boolean(currentDraft?.preferAdjacentRooms),
   };
@@ -149,15 +150,45 @@ export function BookingPage() {
   const matchingRooms = availableRooms.filter((room) => fitsGuests(room, guests));
   const visibleRooms = matchingRooms
     .filter((room) => !selectedCategories.length || selectedCategories.includes(room.roomCategoryId ?? ''))
-    .sort((a, b) => a.pricePerNight === b.pricePerNight
-      ? Number(b.roomTypeId === preferredRoom) - Number(a.roomTypeId === preferredRoom)
-      : (descending ? b.pricePerNight - a.pricePerNight : a.pricePerNight - b.pricePerNight));
+    .sort((a, b) => {
+      if (preferredRoom && a.roomTypeId !== b.roomTypeId) {
+        if (a.roomTypeId === preferredRoom) return -1;
+        if (b.roomTypeId === preferredRoom) return 1;
+      }
+      return descending ? b.pricePerNight - a.pricePerNight : a.pricePerNight - b.pricePerNight;
+    });
 
   const hasMatchingDraftDates = dates.checkInDate === currentDraft?.checkInDate && dates.checkOutDate === currentDraft?.checkOutDate;
-  const selected = hasMatchingDraftDates ? expandSelectedRooms(currentDraft?.items ?? []) : [];
+  const selected = useMemo(
+    () => (hasMatchingDraftDates ? expandSelectedRooms(currentDraft?.items ?? []) : []),
+    [hasMatchingDraftDates, currentDraft?.items]
+  );
   const nights = calculateNights(dates.checkInDate, dates.checkOutDate);
   const editAvailability = editRoom ? availableRooms.find((room) => room.roomTypeId === editRoom.roomTypeId) : undefined;
   const finalBooking = createdBooking ?? restoreBooking.data;
+  const detailSearch = new URLSearchParams({
+    from: 'booking',
+    checkIn: dates.checkInDate,
+    checkOut: dates.checkOutDate,
+    adults: String(guests.adults),
+    children: String(guests.children),
+  }).toString();
+
+  // Tự động chọn sẵn loại phòng khi khách bấm "Đặt phòng" hoặc "Đặt theo tầng & view phòng ..." từ /, /rooms hoặc /rooms/:roomTypeId
+  useEffect(() => {
+    if (!preferredRoom || !availability.isSuccess || autoSelectedPreferredRef.current) return;
+    autoSelectedPreferredRef.current = true;
+    if (selected.some((item) => item.roomTypeId === preferredRoom)) return;
+    const match = matchingRooms.find((room) => room.roomTypeId === preferredRoom && room.availableCount > 0);
+    if (!match) return;
+    setDraft({
+      ...dates,
+      items: [...selected, makeSelectedRoom(match, guests)],
+      searchAdults: guests.adults,
+      searchChildren: guests.children,
+      lockedUntil: null,
+    });
+  }, [preferredRoom, availability.isSuccess, matchingRooms, selected, dates, guests, setDraft]);
 
   useEffect(() => {
     if (step === 'rooms') return;
@@ -352,7 +383,15 @@ export function BookingPage() {
               <section className="booking-results" aria-labelledby="room-selection-heading">
                 <h1 id="room-selection-heading" tabIndex={-1}>Chọn phòng của bạn</h1>
                 <p className="booking-muted">Xem giá theo ngày lưu trú và chọn phòng phù hợp với số khách.</p>
-                {notice && <p className="booking-notice" role="status">{notice}</p>}
+                {notice ? <p className="booking-notice" role="status">{notice}</p>
+                  : (preferences.viewPreference || (preferences.floorPreference !== 'ANY') || guest.specialRequests) ? (
+                    <p className="booking-notice" role="status">
+                      Đang áp dụng sở thích xếp phòng:
+                      {preferences.floorPreference === 'HIGH' ? ' Tầng cao' : preferences.floorPreference === 'LOW' ? ' Tầng thấp' : ''}
+                      {formatRoomViewLabel(preferences.viewPreference) ? ` · ${formatRoomViewLabel(preferences.viewPreference)}` : ''}
+                      {guest.specialRequests ? ` (${guest.specialRequests})` : ''}.
+                    </p>
+                  ) : null}
                 {error && <p className="booking-notice booking-error" role="alert">{error}</p>}
                 {searched && availability.isSuccess && matchingRooms.length > 0 &&
                   <BookingFilters categories={[...categories.values()]} selected={selectedCategories} onApply={setSelectedCategories} descending={descending} onSort={setDescending} />}
@@ -369,6 +408,7 @@ export function BookingPage() {
                       key={room.roomTypeId} room={room} preferred={room.roomTypeId === preferredRoom}
                       selectedQuantity={selected.filter((item) => item.roomTypeId === room.roomTypeId).length}
                       onQuantityChange={changeQuantity}
+                      detailSearch={detailSearch}
                     />)}</div>
                   </>}
               </section>

@@ -4,12 +4,21 @@ import { RoomTypeEditor } from '../features/property/components/RoomTypeEditor';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { propertyApi } from '../features/property/services/propertyApi';
 import { RoomFormModal } from '../features/property/components/RoomFormModal';
+import { RoomGalleryViewer } from '../features/property/components/RoomGalleryViewer';
 import type { RoomResponse, CreateRoomRequest } from '../features/property/types/room.types';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { formatCurrency } from '../utils/formatCurrency';
+import { collectUniqueImages, resolveMediaUrl } from '../utils/mediaUrl';
+import {
+  ROOM_VIEW_BADGE_STYLES,
+  ROOM_VIEW_LABELS,
+  ROOM_VIEW_OPTIONS,
+  compareRoomNumbersNatural,
+} from '../constants/roomView';
 import { useDocumentTitle } from '../hooks';
 import {
   BedDouble,
@@ -21,6 +30,8 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Images,
+  Eye,
 } from 'lucide-react';
 
 export function PropertyManagementPage() {
@@ -28,7 +39,9 @@ export function PropertyManagementPage() {
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const [viewFilter, setViewFilter] = useState<string>('ALL');
   const [edit, setEdit] = useState<RoomResponse | null | undefined>(undefined);
+  const [previewRoom, setPreviewRoom] = useState<RoomResponse | null>(null);
   const [message, setMessage] = useState('');
 
   const rooms = useQuery({
@@ -45,8 +58,9 @@ export function PropertyManagementPage() {
     queryFn: async () => {
       const res = await propertyApi.getRoomCategories();
       if (!res.success) throw new Error(res.message);
-      return res.data;
+      return res;
     },
+    select: (res) => res.data ?? [],
   });
 
   const types = useQuery({
@@ -74,8 +88,14 @@ export function PropertyManagementPage() {
     try {
       const res = id ? await propertyApi.updateRoom(id, data) : await propertyApi.createRoom(data);
       if (!res.success) throw new Error(res.message);
-      await client.invalidateQueries({ queryKey: ['managedRooms'] });
-      await client.invalidateQueries({ queryKey: ['floorPlan'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['managedRooms'] }),
+        client.invalidateQueries({ queryKey: ['floorPlan'] }),
+        client.invalidateQueries({ queryKey: ['adminRoomsFloorPlan'] }),
+        client.invalidateQueries({ queryKey: ['adminRoomSummary'] }),
+        client.invalidateQueries({ queryKey: ['availability'] }),
+        client.invalidateQueries({ queryKey: ['publicRoomTypeRooms'] }),
+      ]);
       setMessage('Đã lưu thông tin phòng thành công.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Không lưu được phòng.');
@@ -83,9 +103,19 @@ export function PropertyManagementPage() {
     }
   }
 
-  const filteredRooms = rooms.data?.items.filter((room) =>
-    `${room.roomNumber} ${room.roomTypeName || ''}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredRooms = rooms.data?.items
+    .filter((room) => {
+      const matchesKeyword = `${room.roomNumber} ${room.roomTypeName || ''} ${room.note || ''}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+      if (!matchesKeyword) return false;
+      const effView = room.effectiveViewType || room.viewType || room.roomTypeViewType;
+      if (viewFilter !== 'ALL' && (effView || 'NONE') !== viewFilter) return false;
+      return true;
+    })
+    .sort((a, b) =>
+      a.floor !== b.floor ? a.floor - b.floor : compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
+    );
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -226,37 +256,68 @@ export function PropertyManagementPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Loại phòng">
-            {types.data?.map((type) => (
-              <article
-                key={type.id || type.roomTypeId}
-                className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-bold text-slate-800 text-base">{type.name}</h3>
-                    <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                      {type.code}
-                    </span>
+            {types.data?.map((type) => {
+              const typeCover = resolveMediaUrl(type.coverImageUrl || type.imageUrl);
+              const typePhotoCount = collectUniqueImages(type.coverImageUrl, type.galleryImages).length;
+              return (
+                <article
+                  key={type.id || type.roomTypeId}
+                  className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="relative h-32 bg-slate-100">
+                      {typeCover ? (
+                        <img src={typeCover} alt={type.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-300">
+                          <BedDouble className="w-8 h-8" />
+                        </div>
+                      )}
+                      {typePhotoCount > 0 && (
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-bold">
+                          <Images className="w-3 h-3" /> {typePhotoCount} ảnh
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-bold text-slate-800 text-base">{type.name}</h3>
+                        <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                          {type.code}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {type.roomCategoryName && (
+                          <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            Hạng {type.roomCategoryName}
+                          </span>
+                        )}
+                        {type.viewType && (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                              ROOM_VIEW_BADGE_STYLES[type.viewType]
+                            }`}
+                          >
+                            <Eye className="w-3 h-3" /> {ROOM_VIEW_LABELS[type.viewType]}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Giường: <span className="font-semibold text-slate-700">{type.bedConfiguration || 'Tiêu chuẩn'}</span> · Tối đa{' '}
+                        <span className="font-semibold text-slate-700">{type.maxOccupancy}</span> khách
+                      </p>
+                      <p className="text-sm font-black text-blue-700">
+                        {formatCurrency(type.basePrice)}{' '}
+                        <span className="text-xs font-normal text-slate-400">/ đêm</span>
+                      </p>
+                    </div>
                   </div>
-                  {type.roomCategoryName && (
-                    <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                      Hạng {type.roomCategoryName}
-                    </span>
-                  )}
-                  <p className="text-xs text-slate-500">
-                    Giường: <span className="font-semibold text-slate-700">{type.bedConfiguration || 'Tiêu chuẩn'}</span> · Tối đa{' '}
-                    <span className="font-semibold text-slate-700">{type.maxOccupancy}</span> khách
-                  </p>
-                  <p className="text-sm font-black text-blue-700">
-                    {formatCurrency(type.basePrice)}{' '}
-                    <span className="text-xs font-normal text-slate-400">/ đêm</span>
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-slate-100 mt-4 flex justify-end">
-                  <RoomTypeEditor roomType={type} />
-                </div>
-              </article>
-            ))}
+                  <div className="px-4 py-3 border-t border-slate-100 flex justify-end">
+                    <RoomTypeEditor roomType={type} />
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
@@ -269,13 +330,27 @@ export function PropertyManagementPage() {
             <h2 className="text-lg font-bold text-slate-800">3. Danh Sách Phòng Vật Lý (Rooms)</h2>
           </div>
 
-          <div className="w-full sm:w-72">
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo số phòng, hạng phòng..."
-              className="text-xs"
-            />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select
+              value={viewFilter}
+              onChange={(e) => setViewFilter(e.target.value)}
+              className="h-10 px-3 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Tất cả hướng nhìn</option>
+              {ROOM_VIEW_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <div className="w-full sm:w-64">
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm theo số phòng, loại phòng..."
+                className="text-xs"
+              />
+            </div>
           </div>
         </div>
 
@@ -304,36 +379,111 @@ export function PropertyManagementPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredRooms.map((room) => (
-              <article
-                key={room.id}
-                className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:border-blue-300 transition-all space-y-3 flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-lg font-black text-slate-800 tracking-tight">
-                      Phòng {room.roomNumber}
-                    </span>
-                    <StatusBadge status={room.status} />
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Tầng <span className="font-semibold text-slate-700">{room.floor}</span> ·{' '}
-                    <span className="font-medium text-slate-700">{room.roomTypeName || 'Chưa gán hạng'}</span>
-                  </p>
-                </div>
+            {filteredRooms.map((room) => {
+              const roomCover = resolveMediaUrl(
+                room.effectiveCoverImageUrl || room.coverImageUrl || room.roomTypeCoverImageUrl
+              );
+              const hasOwnImages =
+                Boolean(room.coverImageUrl) || (room.galleryImages?.length ?? 0) > 0;
+              const photoCount =
+                room.effectiveGalleryImages?.length ||
+                collectUniqueImages(
+                  room.effectiveCoverImageUrl || room.coverImageUrl,
+                  room.galleryImages,
+                  room.roomTypeCoverImageUrl
+                ).length;
 
-                <div className="pt-3 border-t border-slate-100 flex justify-end">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void openRoom(room.id)}
-                    className="text-xs font-semibold"
-                  >
-                    Chỉnh sửa
-                  </Button>
-                </div>
-              </article>
-            ))}
+              return (
+                <article
+                  key={room.id}
+                  className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRoom(room)}
+                      className="relative w-full h-32 bg-slate-100 block group cursor-pointer overflow-hidden"
+                      title="Xem ảnh phòng"
+                    >
+                      {roomCover ? (
+                        <img
+                          src={roomCover}
+                          alt={`Phòng ${room.roomNumber}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-300">
+                          <BedDouble className="w-8 h-8" />
+                        </div>
+                      )}
+                      <span
+                        className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs ${
+                          hasOwnImages
+                            ? 'bg-emerald-950/75 text-emerald-200'
+                            : 'bg-slate-950/70 text-slate-200'
+                        }`}
+                      >
+                        {hasOwnImages ? 'Ảnh riêng' : 'Theo Loại phòng'}
+                      </span>
+                      {photoCount > 1 && (
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-bold">
+                          <Images className="w-3 h-3" /> {photoCount} ảnh
+                        </span>
+                      )}
+                    </button>
+
+                    <div className="p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-lg font-black text-slate-800 tracking-tight">
+                          Phòng {room.roomNumber}
+                        </span>
+                        <StatusBadge status={room.status} />
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Tầng <span className="font-semibold text-slate-700">{room.floor}</span> ·{' '}
+                        <span className="font-medium text-slate-700">{room.roomTypeName || 'Chưa gán loại'}</span>
+                      </p>
+                      {(() => {
+                        const effView = room.effectiveViewType || room.viewType || room.roomTypeViewType;
+                        if (!effView) return null;
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              ROOM_VIEW_BADGE_STYLES[effView]
+                            }`}
+                          >
+                            <Eye className="w-3 h-3" /> {ROOM_VIEW_LABELS[effView]}
+                            {room.viewType ? ' · Riêng' : ''}
+                          </span>
+                        );
+                      })()}
+                      {room.note && (
+                        <p className="text-[11px] text-slate-400 italic line-clamp-1">{room.note}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPreviewRoom(room)}
+                      className="text-xs"
+                    >
+                      <Images className="w-3.5 h-3.5 mr-1" /> Ảnh
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void openRoom(room.id)}
+                      className="text-xs font-semibold"
+                    >
+                      Sửa & Đổi ảnh
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 
@@ -373,6 +523,49 @@ export function PropertyManagementPage() {
           onSubmit={save}
         />
       )}
+
+      {/* 5. Modal xem thư viện ảnh phòng */}
+      <Modal
+        isOpen={previewRoom !== null}
+        onClose={() => setPreviewRoom(null)}
+        title={previewRoom ? `Hình ảnh Phòng ${previewRoom.roomNumber} · ${previewRoom.roomTypeName}` : ''}
+        maxWidth="lg"
+      >
+        {previewRoom && (
+          <div className="space-y-4">
+            <RoomGalleryViewer
+              images={
+                previewRoom.effectiveGalleryImages && previewRoom.effectiveGalleryImages.length > 0
+                  ? previewRoom.effectiveGalleryImages
+                  : collectUniqueImages(
+                      previewRoom.effectiveCoverImageUrl || previewRoom.coverImageUrl,
+                      previewRoom.galleryImages,
+                      previewRoom.roomTypeCoverImageUrl
+                    )
+              }
+              alt={`Phòng ${previewRoom.roomNumber}`}
+              badgeText={
+                previewRoom.coverImageUrl || (previewRoom.galleryImages?.length ?? 0) > 0
+                  ? `Ảnh riêng phòng ${previewRoom.roomNumber}`
+                  : `Ảnh theo loại phòng ${previewRoom.roomTypeName}`
+              }
+            />
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  const targetId = previewRoom.id;
+                  setPreviewRoom(null);
+                  void openRoom(targetId);
+                }}
+              >
+                Chỉnh sửa & Đổi ảnh phòng này
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
