@@ -313,6 +313,18 @@ export const DashboardLayout: React.FC = () => {
                   <span className="text-[10px] text-slate-400">{user?.email || 'nhanvien@hotelhub.com'}</span>
                 </div>
               </div>
+              {housekeepingOnly && user && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Đăng xuất"
+                  title="Đăng xuất"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  <span className="hidden lg:inline">Đăng xuất</span>
+                </button>
+              )}
             </div>
           </header>
 

@@ -37,19 +37,22 @@ export const TASK_PRIORITY_LABELS: Record<TaskPriorityType, string> = {
 export const TASK_PRIORITY_OPTIONS: SelectOption<TaskPriorityType>[] = toOptions(TASK_PRIORITY_LABELS);
 
 export const TaskType = {
-  CHECKOUT_CLEANING: 'CHECKOUT_CLEANING',
-  DAILY_CLEANING: 'DAILY_CLEANING',
-  DEEP_CLEANING: 'DEEP_CLEANING',
+  CHECKOUT_CLEAN: 'CHECKOUT_CLEAN',
+  STAYOVER_CLEAN: 'STAYOVER_CLEAN',
+  DEEP_CLEAN: 'DEEP_CLEAN',
   INSPECTION: 'INSPECTION',
+  MINIBAR_CHECK: 'MINIBAR_CHECK',
 } as const;
 
 export type TaskTypeValue = (typeof TaskType)[keyof typeof TaskType];
 
 export const TASK_TYPE_LABELS: Record<TaskTypeValue, string> = {
-  [TaskType.CHECKOUT_CLEANING]: 'Dọn phòng sau khi trả phòng (Check-out)',
-  [TaskType.DAILY_CLEANING]: 'Dọn dẹp hằng ngày khi khách đang ở',
-  [TaskType.DEEP_CLEANING]: 'Tổng vệ sinh định kỳ (Deep Clean)',
+  [TaskType.CHECKOUT_CLEAN]: 'Dọn sau trả phòng',
+  [TaskType.STAYOVER_CLEAN]: 'Dọn hằng ngày khi khách đang ở',
+  [TaskType.DEEP_CLEAN]: 'Tổng vệ sinh định kỳ',
   [TaskType.INSPECTION]: 'Kiểm tra chất lượng vệ sinh phòng',
+  [TaskType.MINIBAR_CHECK]: 'Kiểm minibar trước khi trả phòng',
 };
 
-export const TASK_TYPE_OPTIONS: SelectOption<TaskTypeValue>[] = toOptions(TASK_TYPE_LABELS);
+export const TASK_TYPE_OPTIONS: SelectOption<TaskTypeValue>[] = toOptions(TASK_TYPE_LABELS)
+  .filter(option => option.value !== TaskType.MINIBAR_CHECK);

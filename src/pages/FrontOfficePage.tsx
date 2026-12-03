@@ -1,15 +1,16 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrivalBoard } from '../features/frontoffice/components/ArrivalBoard';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { propertyApi } from '../features/property/services/propertyApi';
 import { frontofficeApi } from '../features/frontoffice/services/frontofficeApi';
 import { RoomMatrixGrid } from '../features/frontoffice/components/RoomMatrixGrid';
 import { FloorFilter } from '../features/property/components/FloorFilter';
 import { CheckInModal } from '../features/frontoffice/components/CheckInModal';
 import { CheckOutModal } from '../features/frontoffice/components/CheckOutModal';
+import { WalkInBookingModal } from '../features/frontoffice/components/WalkInBookingModal';
 import { ExtraChargesForm } from '../features/frontoffice/components/ExtraChargesForm';
 import { RoomStatusModal } from '../features/property/components/RoomStatusModal';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
@@ -18,22 +19,26 @@ import type { RoomResponse } from '../features/property/types/room.types';
 import { ROOM_STATUS_OPTIONS, type RoomStatusType } from '../constants/roomStatus';
 import type { ExtraChargePayload } from '../features/frontoffice/types/frontoffice.types';
 import { useDocumentTitle } from '../hooks';
-import { RefreshCw, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Zap, KeyRound } from 'lucide-react';
 import { getRoomStatusConfig } from '../utils/roomStatusHelper';
 
 const statusOptions = [{ value: 'ALL', label: 'Tất cả trạng thái' }, ...ROOM_STATUS_OPTIONS];
 
 export const FrontOfficePage: React.FC = () => {
   useDocumentTitle('Quầy Lễ Tân - Sơ Đồ Phòng');
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialCheckInCode = searchParams.get('checkInCode') || undefined;
 
   const [selectedFloor, setSelectedFloor] = useState<number | null>(null);
   const [activeRoom, setActiveRoom] = useState<RoomResponse | null>(null);
-  const [checkInBookingCode, setCheckInBookingCode] = useState<string | undefined>(undefined);
-  const [modalType, setModalType] = useState<'checkin' | 'checkout' | 'charges' | 'status' | null>(
-    null
+  const [checkInBookingCode, setCheckInBookingCode] = useState<string | undefined>(initialCheckInCode);
+  const [modalType, setModalType] = useState<'checkin' | 'checkout' | 'charges' | 'status' | 'walkin' | null>(
+    initialCheckInCode ? 'checkin' : null
   );
   const [lookupError, setLookupError] = useState('');
   const [lookingUp, setLookingUp] = useState(false);
+  const [quickBookingCode, setQuickBookingCode] = useState('');
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [feedbackMsg, setFeedbackMsg] = useState('');
@@ -104,6 +109,14 @@ export const FrontOfficePage: React.FC = () => {
     setModalType('checkin');
   };
 
+  const handleQuickBookingCheckIn = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickBookingCode.trim().toUpperCase();
+    setActiveRoom(null);
+    setCheckInBookingCode(cleaned || undefined);
+    setModalType('checkin');
+  };
+
   const lookupRoom = async () => {
     if (!keyword.trim() || lookingUp) return;
     setLookingUp(true); setLookupError('');
@@ -141,7 +154,17 @@ export const FrontOfficePage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setModalType('walkin')}
+            leftIcon={<Zap className="w-4 h-4" />}
+            className="font-bold shrink-0"
+          >
+            Nhận khách vãng lai / Tạo đơn
+          </Button>
+
           <Button
             variant="secondary"
             size="sm"
@@ -162,6 +185,30 @@ export const FrontOfficePage: React.FC = () => {
           />
         </div>
       </div>
+
+      {/* Thanh Check-in nhanh theo mã Booking khi khách đọc mã tại quầy */}
+      <form
+        onSubmit={handleQuickBookingCheckIn}
+        className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 flex flex-col sm:flex-row sm:items-end gap-3"
+      >
+        <div className="flex-1">
+          <Input
+            label="Check-in nhanh theo mã đặt phòng (Booking Code)"
+            placeholder="Khách đọc mã đơn, VD: BK-20261202-0001"
+            value={quickBookingCode}
+            onChange={(e) => setQuickBookingCode(e.target.value.toUpperCase())}
+            className="font-mono uppercase font-bold bg-white"
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="primary"
+          leftIcon={<KeyRound className="w-4 h-4" />}
+          className="shrink-0 font-bold"
+        >
+          Tra mã &amp; Xác nhận Check-in
+        </Button>
+      </form>
 
       <section aria-labelledby="room-summary-title" className="space-y-2">
         <h2 id="room-summary-title" className="text-sm font-semibold text-slate-700">
@@ -219,6 +266,11 @@ export const FrontOfficePage: React.FC = () => {
           onClose={() => {
             setModalType(null);
             setCheckInBookingCode(undefined);
+            if (searchParams.has('checkInCode')) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('checkInCode');
+              setSearchParams(next, { replace: true });
+            }
           }}
           room={activeRoom}
           initialBookingCode={checkInBookingCode}
@@ -229,7 +281,15 @@ export const FrontOfficePage: React.FC = () => {
                 : `Check-in đơn ${checkInBookingCode || ''} thành công!`
             );
             setCheckInBookingCode(undefined);
+            setQuickBookingCode('');
+            if (searchParams.has('checkInCode')) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('checkInCode');
+              setSearchParams(next, { replace: true });
+            }
             refetch();
+            void queryClient.invalidateQueries({ queryKey: ['arrivals'] });
+            void queryClient.invalidateQueries({ queryKey: ['adminBookings'] });
           }}
         />
       )}
@@ -243,6 +303,8 @@ export const FrontOfficePage: React.FC = () => {
           onSuccess={() => {
             showToast(`Đã hoàn tất trả phòng ${activeRoom?.roomNumber} và tất toán hóa đơn!`);
             refetch();
+            void queryClient.invalidateQueries({ queryKey: ['arrivals'] });
+            void queryClient.invalidateQueries({ queryKey: ['adminBookings'] });
           }}
         />
       )}
@@ -257,7 +319,27 @@ export const FrontOfficePage: React.FC = () => {
         />
       )}
 
-      {/* 7. Modal Phụ Thu Minibar / Dịch Vụ */}
+      {/* 7. Modal Tạo đơn tại quầy & Nhận khách vãng lai */}
+      {modalType === 'walkin' && (
+        <WalkInBookingModal
+          isOpen={true}
+          defaultMode="walkin"
+          onClose={() => setModalType(null)}
+          onSuccess={(created, checkedInImmediately) => {
+            const roomText = created.roomNumber ? ` (Phòng ${created.roomNumber})` : '';
+            showToast(
+              checkedInImmediately
+                ? `Đã nhận khách vãng lai & Check-in đơn ${created.bookingCode}${roomText} thành công!`
+                : `Đã tạo đơn đặt phòng tại quầy ${created.bookingCode}${roomText} thành công!`
+            );
+            refetch();
+            void queryClient.invalidateQueries({ queryKey: ['arrivals'] });
+            void queryClient.invalidateQueries({ queryKey: ['adminBookings'] });
+          }}
+        />
+      )}
+
+      {/* 8. Modal Phụ Thu Minibar / Dịch Vụ */}
       {modalType === 'charges' && activeRoom?.currentBookingCode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200">

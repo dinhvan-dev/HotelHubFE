@@ -4,11 +4,13 @@ import type { HousekeepingTaskResponse } from '../types/housekeeping.types';
 import { UpdateStatusBtn } from './UpdateStatusBtn';
 import { Sparkles, Clock, User, Flame, AlertTriangle } from 'lucide-react';
 import { formatDate } from '../../../utils/formatDate';
+import { usePermission } from '../../../hooks/usePermission';
+import { TASK_TYPE_LABELS } from '../constants/housekeepingConstants';
 
 interface TaskListByFloorProps {
   tasks: HousekeepingTaskResponse[];
-  onStartCleaning: (taskId: string) => Promise<void> | void;
-  onCompleteCleaning: (taskId: string, roomNumber: string) => void;
+  onStartCleaning: (task: HousekeepingTaskResponse) => void;
+  onCompleteCleaning: (task: HousekeepingTaskResponse) => void;
   isLoading?: boolean;
 }
 
@@ -25,20 +27,20 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
   onCompleteCleaning,
   isLoading,
 }) => {
+  const { user, isManager, isHousekeeper, canCleanRooms } = usePermission();
   // 1. Nhóm công việc theo từng tầng O(N) và sắp xếp ưu tiên bên trong
   const groupedTasks = useMemo(() => {
-    const map: Record<number, HousekeepingTaskResponse[]> = {};
+    const map: Record<string, HousekeepingTaskResponse[]> = {};
 
     tasks.forEach((task) => {
-      const floor = task.floor || 1;
+      const floor = task.floor == null ? '' : String(task.floor);
       if (!map[floor]) map[floor] = [];
       map[floor].push(task);
     });
 
     // Sắp xếp các task trong từng tầng: URGENT lên đầu, sau đó đến IN_PROGRESS
     Object.keys(map).forEach((floorKey) => {
-      const floorNum = Number(floorKey);
-      map[floorNum].sort((a, b) => {
+      map[floorKey].sort((a, b) => {
         const priorityA = PRIORITY_ORDER[a.taskPriority || 'NORMAL'] || 3;
         const priorityB = PRIORITY_ORDER[b.taskPriority || 'NORMAL'] || 3;
         if (priorityA !== priorityB) return priorityA - priorityB;
@@ -53,9 +55,11 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
   }, [tasks]);
 
   const sortedFloors = useMemo(() => {
-    return Object.keys(groupedTasks)
-      .map(Number)
-      .sort((a, b) => a - b); // Tầng 1, 2, 3...
+    return Object.keys(groupedTasks).sort((a, b) => {
+      if (!a) return 1;
+      if (!b) return -1;
+      return Number(a) - Number(b);
+    });
   }, [groupedTasks]);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -79,7 +83,7 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
         <Sparkles className="w-12 h-12 text-slate-300 mx-auto" />
         <h4 className="font-extrabold text-slate-700 text-lg">Không Có Công Việc Buồng Phòng Nào</h4>
         <p className="text-slate-400 text-sm max-w-sm mx-auto">
-          Tất cả các phòng đang trong trạng thái sạch sẽ hoặc không có công việc dọn dẹp nào phù hợp với bộ lọc.
+          Không có công việc gắn với phòng phù hợp với bộ lọc hiện tại.
         </p>
       </div>
     );
@@ -102,15 +106,12 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
             {/* Header Tầng với bộ đếm */}
             <div className="p-4 sm:p-5 bg-slate-50/90 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center text-sm shadow-sm">
-                  F{floor}
-                </span>
                 <div>
                   <h3 className="font-black text-slate-900 text-base sm:text-lg">
-                    Tầng {floor}
+                    {floor ? `Tầng ${floor}` : 'Chưa xác định tầng'}
                   </h3>
                   <span className="text-xs text-slate-500 font-medium">
-                    Tổng số {floorTasks.length} phòng cần chăm sóc
+                    {floorTasks.length} công việc
                   </span>
                 </div>
               </div>
@@ -140,16 +141,21 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                 const id = task.taskId || task.id || '';
                 const status = task.taskStatus || task.status || 'PENDING';
                 const staffName = task.assignedStaffName || task.assignedToName;
-                const isUrgent = task.taskPriority === 'URGENT';
-                const isHigh = task.taskPriority === 'HIGH';
+                const active = status === 'PENDING' || status === 'IN_PROGRESS';
+                const isUrgent = active && task.taskPriority === 'URGENT';
+                const isHigh = active && task.taskPriority === 'HIGH';
+                const assignedToSomeoneElse = task.assignedStaffId && task.assignedStaffId !== user?.id && !isManager;
+                const readOnlyReason = !id || !task.roomNumber ? 'Thiếu thông tin công việc'
+                  : !canCleanRooms ? 'Chỉ theo dõi'
+                    : assignedToSomeoneElse ? 'Đã giao cho nhân viên khác' : undefined;
                 const elapsedMins = status === 'IN_PROGRESS' ? calculateElapsedMinutes(task.startTime) : 0;
                 const isOverdue = elapsedMins > 45;
 
                 return (
                   <div
-                    key={id || task.roomNumber}
+                    key={id}
                     className={`p-4 rounded-2xl transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 border ${
-                      isUrgent && status !== 'COMPLETED'
+                      isUrgent
                         ? 'bg-rose-50/70 border-rose-300 shadow-sm'
                         : status === 'IN_PROGRESS'
                         ? 'bg-blue-50/40 border-blue-200'
@@ -161,7 +167,7 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                       <div className="relative shrink-0">
                         <span
                           className={`w-14 h-14 rounded-2xl font-black text-lg flex items-center justify-center shadow-sm ${
-                            isUrgent && status !== 'COMPLETED'
+                            isUrgent
                               ? 'bg-rose-600 text-white'
                               : status === 'IN_PROGRESS'
                               ? 'bg-blue-600 text-white animate-pulse'
@@ -170,10 +176,10 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                               : 'bg-slate-100 text-slate-800'
                           }`}
                         >
-                          {task.roomNumber}
+                          {task.roomNumber ?? '—'}
                         </span>
 
-                        {isUrgent && status !== 'COMPLETED' && (
+                        {isUrgent && (
                           <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-sm">
                             <Flame className="w-3 h-3 fill-current" />
                           </span>
@@ -183,7 +189,7 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-black text-slate-900 text-base">
-                            Phòng {task.roomNumber}
+                            {task.roomNumber ? `Phòng ${task.roomNumber}` : 'Phòng không còn trong danh mục'}
                           </h4>
 
                           {task.roomTypeName && (
@@ -206,11 +212,7 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
 
                           {task.taskType && (
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                              {task.taskType === 'CHECKOUT_CLEANING'
-                                ? 'Dọn sau trả phòng'
-                                : task.taskType === 'DAILY_CLEANING'
-                                ? 'Dọn hằng ngày'
-                                : task.taskType}
+                              {TASK_TYPE_LABELS[task.taskType]}
                             </span>
                           )}
                         </div>
@@ -253,9 +255,9 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                           </div>
                         )}
 
-                        {task.minibarUsedItems && (
+                        {task.completionNotes && (
                           <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-xl font-medium mt-1">
-                            <strong>Tiêu thụ Minibar:</strong> {task.minibarUsedItems}
+                            <strong>Kết quả:</strong> {task.completionNotes}
                           </div>
                         )}
                       </div>
@@ -264,10 +266,12 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                     {/* Cột phải / Nút thao tác (full width trên mobile) */}
                     <div className="shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 flex items-center justify-end">
                       <UpdateStatusBtn
-                        taskId={id}
                         currentStatus={status}
-                        onStart={onStartCleaning}
-                        onComplete={() => onCompleteCleaning(id, task.roomNumber)}
+                        taskType={task.taskType}
+                        canClaim={isHousekeeper && !task.assignedStaffId}
+                        readOnlyReason={readOnlyReason}
+                        onStart={() => onStartCleaning(task)}
+                        onComplete={() => onCompleteCleaning(task)}
                         isLoading={isLoading}
                       />
                       <TaskDetails id={id} />

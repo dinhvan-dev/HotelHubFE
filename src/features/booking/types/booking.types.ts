@@ -5,6 +5,17 @@ import type { RoomResponse } from '../../property/types/room.types';
 
 export type FloorPreference = 'ANY' | 'HIGH' | 'LOW';
 
+export interface AvailableRoomOption {
+  roomId: string;
+  roomNumber: string;
+  floor: number;
+  viewType?: RoomViewType;
+  coverImageUrl?: string;
+  galleryImages?: string[];
+  hasCustomImages?: boolean;
+  available: boolean;
+}
+
 export interface RoomAvailabilityResponse {
   roomTypeId: string;
   roomTypeCode: string;
@@ -28,10 +39,12 @@ export interface RoomAvailabilityResponse {
   sizeM2?: number;
   amenities?: string[];
   description?: string;
+  availableRooms?: AvailableRoomOption[];
 }
 
 export interface BookingItemRequest {
   roomTypeId: string;
+  roomId?: string;
   adults?: number;
   children?: number;
   quantity?: number;
@@ -73,6 +86,8 @@ export interface GuestBookingCreateRequest {
   preferQuietRoom?: boolean;
   specialRequests?: string;
   payDepositOnline?: boolean;
+  paymentMethod?: 'VN_PAY' | 'WALLET' | 'CASH';
+  payFullAmount?: boolean;
 }
 
 /**
@@ -106,6 +121,8 @@ export interface BookingItemResponse {
   bedConfiguration?: string;
   roomId?: string;
   roomNumber?: string;
+  roomFloor?: number;
+  roomViewType?: RoomViewType;
   nightlyRate: MoneyAmount;
   subtotal: MoneyAmount;
   adults: number;
@@ -145,6 +162,7 @@ export interface BookingDetailResponse extends BookingResponse {
   notes?: string;
   cancelReason?: string;
   cancelledAt?: ISODateTimeString;
+  refundedToWalletAmount?: MoneyAmount;
   items?: BookingItemResponse[];
 }
 

@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { billingApi } from '../services/billingApi';
 import { formatCurrency } from '../../../utils/formatCurrency';
-import { CreditCard, QrCode, CheckCircle, AlertTriangle, Building } from 'lucide-react';
+import { CreditCard, QrCode, CheckCircle, AlertTriangle, Building, Wallet } from 'lucide-react';
 import type { MoneyAmount } from '../../../types/api.types';
 
 interface PaymentModalProps {
@@ -22,7 +22,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   balance,
   onSuccess,
 }) => {
-  const [method, setMethod] = useState<'CASH' | 'VN_PAY'>('CASH');
+  const [method, setMethod] = useState<'CASH' | 'WALLET' | 'VN_PAY'>('CASH');
   const [cashReceived, setCashReceived] = useState<number>(balance);
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,6 +58,33 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setError(msg || 'Lỗi hệ thống khi ghi nhận thanh toán tiền mặt.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleWalletSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setError('');
+    try {
+      const res = await billingApi.createPayment({
+        bookingCode,
+        amount: balance,
+        paymentType: 'SETTLEMENT',
+        paymentMethod: 'WALLET',
+        note: note.trim() || 'Trừ Ví HotelHub tất toán hóa đơn tại quầy',
+      });
+
+      if (res.success) {
+        onSuccess();
+        onClose();
+      } else {
+        setError(res.message || 'Không thể trừ Ví HotelHub của khách.');
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(msg || 'Số dư Ví HotelHub của khách không đủ hoặc có lỗi xảy ra.');
     } finally {
       setIsSubmitting(false);
     }
@@ -118,37 +145,56 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <label className="block text-xs font-bold text-slate-700 mb-2">
             Chọn hình thức thanh toán:
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={() => {
                 setMethod('CASH');
                 setVnPayUrl(null);
+                setError('');
               }}
-              className={`p-3.5 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
+              className={`p-3 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
                 method === 'CASH'
                   ? 'border-blue-600 bg-blue-50/50 text-blue-700'
                   : 'border-slate-200 hover:border-slate-300 text-slate-600'
               }`}
             >
               <Building className="w-5 h-5" />
-              <span>Tiền mặt tại quầy</span>
+              <span>Tiền mặt</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMethod('WALLET');
+                setVnPayUrl(null);
+                setError('');
+              }}
+              className={`p-3 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
+                method === 'WALLET'
+                  ? 'border-violet-600 bg-violet-50/60 text-violet-800'
+                  : 'border-slate-200 hover:border-slate-300 text-slate-600'
+              }`}
+            >
+              <Wallet className="w-5 h-5" />
+              <span>Ví HotelHub</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
                 setMethod('VN_PAY');
+                setError('');
                 if (!vnPayUrl) handleGenerateVnPay();
               }}
-              className={`p-3.5 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
+              className={`p-3 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
                 method === 'VN_PAY'
                   ? 'border-blue-600 bg-blue-50/50 text-blue-700'
                   : 'border-slate-200 hover:border-slate-300 text-slate-600'
               }`}
             >
               <CreditCard className="w-5 h-5" />
-              <span>Cổng VNPAY (QR / Thẻ)</span>
+              <span>VNPAY</span>
             </button>
           </div>
         </div>
@@ -190,6 +236,35 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </Button>
               <Button type="submit" variant="primary" isLoading={isSubmitting}>
                 <CheckCircle className="w-4 h-4 mr-1.5" /> Xác Nhận Thu Tiền
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {/* Thanh toán Ví HotelHub */}
+        {method === 'WALLET' && (
+          <form onSubmit={handleWalletSubmit} className="space-y-4">
+            <div className="p-4 rounded-2xl bg-violet-50 border border-violet-200 text-xs text-violet-900 space-y-1">
+              <p className="font-bold">Khấu trừ từ Ví HotelHub của khách hàng</p>
+              <p>
+                Hệ thống sẽ kiểm tra số dư Ví HotelHub của khách sở hữu đơn <strong>{bookingCode}</strong> và tự động trừ{' '}
+                <strong>{formatCurrency(balance)}</strong>. Nếu số dư Ví chưa đủ, hệ thống sẽ báo lỗi để bạn thu tiền mặt hoặc VNPAY.
+              </p>
+            </div>
+
+            <Input
+              label="Ghi chú phiếu thu (Tùy chọn)"
+              placeholder="VD: Khách xác nhận trừ Ví HotelHub khi check-out"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+
+            <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+              <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
+                Đóng
+              </Button>
+              <Button type="submit" variant="primary" isLoading={isSubmitting}>
+                <Wallet className="w-4 h-4 mr-1.5" /> Trừ Ví & Tất Toán
               </Button>
             </div>
           </form>

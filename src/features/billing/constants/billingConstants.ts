@@ -2,6 +2,7 @@ import { toOptions, type SelectOption } from '../../../utils/optionsHelper';
 
 export const PaymentMethod = {
   VN_PAY: 'VN_PAY',
+  WALLET: 'WALLET',
   CASH: 'CASH',
 } as const;
 
@@ -9,7 +10,14 @@ export type PaymentMethodType = (typeof PaymentMethod)[keyof typeof PaymentMetho
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
   [PaymentMethod.VN_PAY]: 'Cổng thanh toán VNPAY (QR / ATM / Thẻ quốc tế)',
+  [PaymentMethod.WALLET]: 'Ví HotelHub (Số dư tài khoản)',
   [PaymentMethod.CASH]: 'Tiền mặt tại quầy',
+};
+
+export const PAYMENT_METHOD_SHORT_LABELS: Record<PaymentMethodType, string> = {
+  [PaymentMethod.VN_PAY]: 'VNPAY',
+  [PaymentMethod.WALLET]: 'Ví HotelHub',
+  [PaymentMethod.CASH]: 'Tiền mặt',
 };
 
 export const PAYMENT_METHOD_OPTIONS: SelectOption<PaymentMethodType>[] = toOptions(PAYMENT_METHOD_LABELS);

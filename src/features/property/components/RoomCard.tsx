@@ -14,6 +14,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({ room, onClick, onStatusClick
   const statusBorderMap = {
     VACANT_CLEAN: 'border-t-emerald-500 hover:border-emerald-500/80',
     VACANT_DIRTY: 'border-t-amber-500 hover:border-amber-500/80',
+    CLEANING: 'border-t-blue-400 hover:border-blue-500',
     OCCUPIED: 'border-t-rose-500 hover:border-rose-500/80',
     MAINTENANCE: 'border-t-slate-400 hover:border-slate-500',
     OUT_OF_SERVICE: 'border-t-slate-400 hover:border-slate-500',
@@ -22,6 +23,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({ room, onClick, onStatusClick
   const statusBgMap = {
     VACANT_CLEAN: 'hover:bg-emerald-50/30',
     VACANT_DIRTY: 'hover:bg-amber-50/30',
+    CLEANING: 'hover:bg-blue-50/30',
     OCCUPIED: 'hover:bg-rose-50/30',
     MAINTENANCE: 'hover:bg-slate-50',
     OUT_OF_SERVICE: 'hover:bg-slate-50',

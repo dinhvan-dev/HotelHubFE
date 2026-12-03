@@ -81,12 +81,24 @@ export const API_ENDPOINTS = {
     SHIFT_REPORT: '/api/v1/billing/shift-report',
   },
 
+  // 5b. Ví điện tử khách hàng (Guest Wallet)
+  WALLET: {
+    ME: '/api/v1/wallet/me',
+    MY_TRANSACTIONS: '/api/v1/wallet/me/transactions',
+    TOP_UP_VNPAY: '/api/v1/wallet/me/top-up/vnpay',
+  },
+
   // 6. Buồng phòng (Housekeeping)
   HOUSEKEEPING: {
     TASKS: '/api/v1/housekeeping/tasks',
     TASK_BY_ID: (taskId: string) => `/api/v1/housekeeping/tasks/${enc(taskId, 'taskId')}`,
     TASK_START: (taskId: string) => `/api/v1/housekeeping/tasks/${enc(taskId, 'taskId')}/start`,
     TASK_COMPLETE: (taskId: string) => `/api/v1/housekeeping/tasks/${enc(taskId, 'taskId')}/complete`,
+    TASK_ASSIGN: (taskId: string) => `/api/v1/housekeeping/tasks/${enc(taskId, 'taskId')}/assign`,
+    TASK_CANCEL: (taskId: string) => `/api/v1/housekeeping/tasks/${enc(taskId, 'taskId')}/cancel`,
+    TASK_POST_MINIBAR: (taskId: string) => `/api/v1/housekeeping/tasks/${enc(taskId, 'taskId')}/post-minibar`,
+    MINIBAR_CATALOG: '/api/v1/housekeeping/minibar/catalog',
+    MINIBAR_CHECKS: (bookingId: string) => `/api/v1/housekeeping/bookings/${enc(bookingId, 'bookingId')}/minibar-checks`,
     SUMMARY: '/api/v1/housekeeping/summary',
   },
 

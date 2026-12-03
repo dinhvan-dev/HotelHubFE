@@ -10,7 +10,10 @@ import type {
 } from '../../booking/types/booking.types';
 import { bookingApi } from '../../booking/services/bookingApi';
 import { frontofficeApi } from '../services/frontofficeApi';
+import { StatusBadge } from '../../../components/common/StatusBadge';
 import { formatRoomViewLabel } from '../../../constants/roomView';
+import { formatCurrency } from '../../../utils/formatCurrency';
+import { formatDate } from '../../../utils/formatDate';
 import { isValidCitizenId, isValidPassport, isValidPhone } from '../../../utils/validationHelper';
 import {
   User,
@@ -144,7 +147,9 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
         const res = await bookingApi.getBookingByCode(codeToSearch.trim());
         if (res.success && res.data) {
           setFoundBooking(res.data);
-          await loadSmartSuggestions(res.data, Boolean(room));
+          if (res.data.status === 'CONFIRMED' || res.data.status === 'PENDING') {
+            await loadSmartSuggestions(res.data, Boolean(room));
+          }
         } else {
           setSearchError('Không tìm thấy đơn đặt phòng với mã đã nhập');
         }
@@ -166,7 +171,9 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
         if (cancelled) return;
         if (res.success && res.data) {
           setFoundBooking(res.data);
-          await loadSmartSuggestions(res.data, Boolean(room));
+          if (res.data.status === 'CONFIRMED' || res.data.status === 'PENDING') {
+            await loadSmartSuggestions(res.data, Boolean(room));
+          }
         } else {
           setSearchError('Không tìm thấy đơn đặt phòng với mã đã nhập');
         }
@@ -181,7 +188,15 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
     };
   }, [isOpen, initialBookingCode, loadSmartSuggestions, room]);
 
-  if (!room && !initialBookingCode) return null;
+  if (!isOpen) return null;
+
+  const canBookingCheckIn =
+    foundBooking?.status === 'CONFIRMED' || foundBooking?.status === 'PENDING';
+  const allItemsPreAssigned = Boolean(
+    suggestion &&
+      suggestion.itemSuggestions.length > 0 &&
+      suggestion.itemSuggestions.every((item) => Boolean(item.currentAssignedRoomId))
+  );
 
   const handleApplyPureAutoAssign = () => {
     if (!suggestion) return;
@@ -305,7 +320,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
       title={
         <div className="flex flex-wrap items-center gap-2.5">
           <span>
-            {room ? `Check-in Phòng ${room.roomNumber}` : 'Check-in & Phân Phòng Thông Minh'}
+            {room ? `Check-in Phòng ${room.roomNumber}` : 'Xác Nhận Check-in Theo Mã Đặt Phòng'}
           </span>
           {room && (
             <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-bold">
@@ -363,12 +378,19 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                 label="Mã đơn đặt phòng (Booking Code)"
                 value={bookingCode}
                 onChange={(e) => setBookingCode(e.target.value.toUpperCase())}
-                placeholder="Nhập mã ví dụ: BK-20261124-0001"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void runLookupBooking(bookingCode);
+                  }
+                }}
+                placeholder="Nhập mã khách đọc, VD: BK-20261202-0001"
                 error={searchError}
                 className="font-mono uppercase font-bold"
               />
               <div className="flex items-end pb-0.5">
                 <Button
+                  type="button"
                   variant="primary"
                   onClick={() => void runLookupBooking(bookingCode)}
                   isLoading={isSearchingBooking}
@@ -382,15 +404,13 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
             {foundBooking && (
               <div className="p-4 bg-blue-50/50 border border-blue-200 rounded-2xl space-y-4 animate-fadeIn">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-blue-900 uppercase tracking-wide">
+                  <span className="text-xs font-mono font-black text-blue-900 uppercase tracking-wide">
                     Đơn đặt: {foundBooking.bookingCode}
                   </span>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-200 text-blue-900">
-                    {foundBooking.status}
-                  </span>
+                  <StatusBadge status={foundBooking.status} domain="booking" />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
                   <div>
                     <span className="text-slate-500">Khách hàng:</span>{' '}
                     <strong>{foundBooking.customerName || foundBooking.guestName}</strong>
@@ -402,158 +422,202 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                   <div>
                     <span className="text-slate-500">Lưu trú:</span>{' '}
                     <strong>
-                      {foundBooking.checkInDate} ➔ {foundBooking.checkOutDate}
+                      {formatDate(foundBooking.checkInDate)} ➔ {formatDate(foundBooking.checkOutDate)}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Số lượng phòng:</span>{' '}
-                    <strong>{foundBooking.items?.length || 1} phòng</strong>
+                    <span className="text-slate-500">Tổng tiền / Đã thanh toán:</span>{' '}
+                    <strong>{formatCurrency(foundBooking.totalAmount)}</strong>{' '}
+                    <span className="text-emerald-700 font-semibold">
+                      (Đã thu: {formatCurrency(foundBooking.paidAmount || 0)})
+                    </span>
                   </div>
                 </div>
 
-                {/* Hiển thị sở thích khách hàng */}
-                {suggestion && (
-                  <div className="p-3 rounded-xl bg-white border border-blue-200/80 space-y-1.5 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-slate-800">Sở thích xếp phòng của khách:</span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={handleApplyPureAutoAssign}
-                        className="text-[11px] font-bold h-7"
-                      >
-                        <Wand2 className="w-3.5 h-3.5 mr-1 text-indigo-600" />
-                        Áp dụng gợi ý tối ưu
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[11px]">
-                        Tầng:{' '}
-                        {suggestion.floorPreference === 'HIGH'
-                          ? 'Ưu tiên tầng cao'
-                          : suggestion.floorPreference === 'LOW'
-                          ? 'Ưu tiên tầng thấp'
-                          : 'Bất kỳ'}
-                      </span>
-                      {formatRoomViewLabel(suggestion.viewPreference) && (
-                        <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[11px]">
-                          ✓ View: {formatRoomViewLabel(suggestion.viewPreference)}
-                        </span>
-                      )}
-                      {suggestion.preferQuietRoom && (
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px]">
-                          ✓ Phòng yên tĩnh
-                        </span>
-                      )}
-                      {suggestion.preferAdjacentRooms && (
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px]">
-                          ✓ Xếp phòng gần nhau
-                        </span>
-                      )}
-                      {suggestion.specialRequests && (
-                        <span className="text-slate-600 italic block w-full mt-1">
-                          Ghi chú: &quot;{suggestion.specialRequests}&quot;
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Phân phòng cho từng BookingItem */}
-                {isLoadingSuggestion ? (
-                  <p className="text-xs text-slate-500 text-center py-4">
-                    Đang tính toán phòng trống sạch tối ưu theo sở thích khách...
-                  </p>
-                ) : suggestion ? (
-                  <div className="space-y-3">
-                    {suggestion.itemSuggestions.map((item, idx) => {
-                      const currentVal = selectedRoomsByItem[item.bookingItemId] || '';
-                      return (
-                        <div
-                          key={item.bookingItemId}
-                          className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs">
-                              <strong className="text-slate-900">
-                                Phòng #{idx + 1}: {item.roomTypeName}
-                              </strong>
-                              <span className="text-slate-500 block">
-                                {item.roomCategoryName ? `Hạng ${item.roomCategoryName} · ` : ''}
-                                {item.bedConfiguration ? `${item.bedConfiguration} · ` : ''}
-                                {item.adults || 1} người lớn
-                                {item.children ? `, ${item.children} trẻ em` : ''}
-                              </span>
-                            </div>
-
-                            <select
-                              value={currentVal}
-                              onChange={(e) =>
-                                setSelectedRoomsByItem((prev) => ({
-                                  ...prev,
-                                  [item.bookingItemId]: e.target.value,
-                                }))
-                              }
-                              className="px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[180px]"
-                            >
-                              <option value="">-- Chọn số phòng sạch --</option>
-                              {item.candidateRooms.map((cand) => {
-                                const candView = formatRoomViewLabel(
-                                  cand.effectiveViewType || cand.viewType || cand.roomTypeViewType
-                                );
-                                return (
-                                  <option key={cand.id} value={cand.id}>
-                                    Phòng {cand.roomNumber} (Tầng {cand.floor}
-                                    {candView ? ` · ${candView}` : ''})
-                                    {item.suggestedRoom?.id === cand.id ? ' ★ Gợi ý' : ''}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                          </div>
-
-                          {item.matchReasons && item.matchReasons.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {item.matchReasons.map((reason, rIdx) => (
-                                <span
-                                  key={rIdx}
-                                  className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium"
-                                >
-                                  ✓ {reason}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    <div className="pt-2 border-t border-blue-200/60 flex flex-wrap items-center justify-between gap-3">
-                      <div className="text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4" />
+                {!canBookingCheckIn ? (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs font-semibold flex items-start gap-2 ${
+                      foundBooking.status === 'CHECKED_IN'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-amber-50 border-amber-200 text-amber-900'
+                    }`}
+                  >
+                    {foundBooking.status === 'CHECKED_IN' ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
                         <span>
-                          Sẵn sàng gán {Object.keys(selectedRoomsByItem).length}/
-                          {suggestion.itemSuggestions.length} phòng
+                          Đơn này <strong>đã xác nhận Check-in nhận phòng</strong>
+                          {foundBooking.roomNumber ? ` (Phòng ${foundBooking.roomNumber})` : ''}. Không cần thao tác Check-in lại.
                         </span>
-                      </div>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={handleConfirmReservedCheckIn}
-                        isLoading={isSubmitting}
-                      >
-                        Xác nhận Check-in ({suggestion.itemSuggestions.length} phòng)
-                      </Button>
-                    </div>
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                        <span>
+                          Đơn đang ở trạng thái không thể Check-in ({foundBooking.status}). Vui lòng kiểm tra lại mã đơn với khách.
+                        </span>
+                      </>
+                    )}
                   </div>
-                ) : null}
+                ) : (
+                  <>
+                    {/* Chỉ hiển thị hộp sở thích/Auto-Assign khi còn phòng chưa được khách chọn sẵn, hoặc khi có ghi chú */}
+                    {suggestion && (!allItemsPreAssigned || Boolean(suggestion.specialRequests)) && (
+                      <div className="p-3 rounded-xl bg-white border border-blue-200/80 space-y-1.5 text-xs">
+                        {!allItemsPreAssigned && (
+                          <>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-slate-800">Sở thích xếp phòng của khách:</span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={handleApplyPureAutoAssign}
+                                className="text-[11px] font-bold h-7"
+                              >
+                                <Wand2 className="w-3.5 h-3.5 mr-1 text-indigo-600" />
+                                Áp dụng gợi ý tối ưu
+                              </Button>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                                Tầng:{' '}
+                                {suggestion.floorPreference === 'HIGH'
+                                  ? 'Ưu tiên tầng cao'
+                                  : suggestion.floorPreference === 'LOW'
+                                  ? 'Ưu tiên tầng thấp'
+                                  : 'Bất kỳ'}
+                              </span>
+                              {formatRoomViewLabel(suggestion.viewPreference) && (
+                                <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[11px]">
+                                  ✓ View: {formatRoomViewLabel(suggestion.viewPreference)}
+                                </span>
+                              )}
+                              {suggestion.preferQuietRoom && (
+                                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px]">
+                                  ✓ Phòng yên tĩnh
+                                </span>
+                              )}
+                              {suggestion.preferAdjacentRooms && (
+                                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px]">
+                                  ✓ Xếp phòng gần nhau
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        )}
+                        {suggestion.specialRequests && (
+                          <span className="text-slate-600 italic block">
+                            Ghi chú của khách: &quot;{suggestion.specialRequests}&quot;
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Phân phòng cho từng BookingItem */}
+                    {isLoadingSuggestion ? (
+                      <p className="text-xs text-slate-500 text-center py-4">
+                        Đang kiểm tra tình trạng phòng sạch sẵn sàng nhận phòng...
+                      </p>
+                    ) : suggestion ? (
+                      <div className="space-y-3">
+                        {suggestion.itemSuggestions.map((item, idx) => {
+                          const currentVal = selectedRoomsByItem[item.bookingItemId] || '';
+                          return (
+                            <div
+                              key={item.bookingItemId}
+                              className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="text-xs">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <strong className="text-slate-900">
+                                      Phòng #{idx + 1}: {item.roomTypeName}
+                                    </strong>
+                                    {item.currentAssignedRoomNumber && (
+                                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[10px]">
+                                        Khách đã chọn Phòng {item.currentAssignedRoomNumber}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-slate-500 block">
+                                    {item.roomCategoryName ? `Hạng ${item.roomCategoryName} · ` : ''}
+                                    {item.bedConfiguration ? `${item.bedConfiguration} · ` : ''}
+                                    {item.adults || 1} người lớn
+                                    {item.children ? `, ${item.children} trẻ em` : ''}
+                                  </span>
+                                </div>
+
+                                <select
+                                  value={currentVal}
+                                  onChange={(e) =>
+                                    setSelectedRoomsByItem((prev) => ({
+                                      ...prev,
+                                      [item.bookingItemId]: e.target.value,
+                                    }))
+                                  }
+                                  className="px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[180px]"
+                                >
+                                  <option value="">-- Chọn số phòng sạch --</option>
+                                  {item.candidateRooms.map((cand) => {
+                                    const candView = formatRoomViewLabel(
+                                      cand.effectiveViewType || cand.viewType || cand.roomTypeViewType
+                                    );
+                                    return (
+                                      <option key={cand.id} value={cand.id}>
+                                        Phòng {cand.roomNumber} (Tầng {cand.floor}
+                                        {candView ? ` · ${candView}` : ''})
+                                        {item.suggestedRoom?.id === cand.id ? ' ★ Gợi ý' : ''}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+
+                              {item.matchReasons && item.matchReasons.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {item.matchReasons.map((reason, rIdx) => (
+                                    <span
+                                      key={rIdx}
+                                      className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium"
+                                    >
+                                      ✓ {reason}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        <div className="pt-2 border-t border-blue-200/60 flex flex-wrap items-center justify-between gap-3">
+                          <div className="text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>
+                              Sẵn sàng bàn giao {Object.keys(selectedRoomsByItem).length}/
+                              {suggestion.itemSuggestions.length} phòng
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={handleConfirmReservedCheckIn}
+                            isLoading={isSubmitting}
+                          >
+                            Xác nhận khách đã Check-in ({suggestion.itemSuggestions.length} phòng)
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                )}
               </div>
             )}
 
             {!foundBooking && (
               <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                Nhập mã đơn đặt phòng để hệ thống tự động gợi ý số phòng vật lý tối ưu nhất theo sở thích của khách.
+                Nhập mã đặt phòng (VD: <span className="font-mono font-semibold text-slate-600">BK-20261202-0001</span>) do khách cung cấp để đối chiếu thông tin, kiểm tra số phòng và xác nhận Check-in lên hệ thống.
               </div>
             )}
           </div>

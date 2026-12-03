@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
+import { DoorOpen } from 'lucide-react';
 import type { FloorPreference } from '../types/booking.types';
-import { ROOM_VIEW_OPTIONS, type RoomViewType } from '../../../constants/roomView';
+import type { SelectedRoom } from '../roomSelection';
+import { formatRoomViewLabel, ROOM_VIEW_OPTIONS, type RoomViewType } from '../../../constants/roomView';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { isValidCitizenId, isValidEmail, isValidPassport, isValidPhone } from '../../../utils/validationHelper';
@@ -21,18 +23,31 @@ interface Preferences {
   preferAdjacentRooms: boolean;
 }
 
-export function BookingCustomerForm({ guest, onChange, requireId, showId, roomCount, preferences, onPreferences, onContinue }: {
+export function BookingCustomerForm({
+  guest,
+  onChange,
+  requireId,
+  showId,
+  roomCount,
+  selectedRooms,
+  preferences,
+  onPreferences,
+  onContinue,
+}: {
   guest: GuestDetails;
   onChange: (changes: Partial<GuestDetails>) => void;
   requireId: boolean;
   showId: boolean;
   roomCount: number;
+  selectedRooms: SelectedRoom[];
   preferences: Preferences;
   onPreferences: (changes: Partial<Preferences>) => void;
   onContinue: () => void;
 }) {
   const id = useId();
   const [errors, setErrors] = useState<Partial<Record<keyof GuestDetails, string>>>({});
+  const allRoomsPreAssigned =
+    selectedRooms.length > 0 && selectedRooms.every((room) => Boolean(room.roomId));
 
   function change<K extends keyof GuestDetails>(field: K, value: GuestDetails[K]) {
     setErrors((previous) => ({ ...previous, [field]: undefined, ...(field === 'idType' && { idNumber: undefined }) }));
@@ -71,21 +86,55 @@ export function BookingCustomerForm({ guest, onChange, requireId, showId, roomCo
         </select></label>
         <Input id={`${id}-idNumber`} label={guest.idType === 'CITIZEN_ID' ? 'Số căn cước' : 'Số hộ chiếu'} required={requireId} value={guest.idNumber} error={errors.idNumber} maxLength={20} onChange={(event) => change('idNumber', event.target.value)} />
       </div>}
-      <fieldset className="booking-preferences">
-        <legend>Yêu cầu xếp phòng</legend>
-        <div className="booking-form-grid">
-          <label>Tầng ưu tiên<select value={preferences.floorPreference} onChange={(event) => onPreferences({ floorPreference: event.target.value as FloorPreference })}>
-            <option value="ANY">Tầng bất kỳ</option><option value="HIGH">Tầng cao</option><option value="LOW">Tầng thấp</option>
-          </select></label>
-          <label>Hướng nhìn ưu tiên (View)<select value={preferences.viewPreference ?? ''} onChange={(event) => onPreferences({ viewPreference: (event.target.value || undefined) as RoomViewType | undefined })}>
-            <option value="">Không yêu cầu (Bất kỳ)</option>
-            {ROOM_VIEW_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-          </select></label>
+
+      {allRoomsPreAssigned ? (
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 p-3.5 space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+            <DoorOpen size={15} className="text-[var(--color-primary)]" aria-hidden="true" />
+            Số phòng bạn đã chọn
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {selectedRooms.map((room) => {
+              const viewLabel = formatRoomViewLabel(room.roomViewType);
+              return (
+                <li
+                  key={room.selectionId}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[var(--border-color)] text-xs text-slate-800"
+                >
+                  <span className="font-mono font-bold text-[var(--color-primary-hover)]">
+                    Phòng {room.roomNumber}
+                  </span>
+                  <span className="text-slate-500">
+                    · {room.roomTypeName}
+                    {room.roomFloor != null ? ` · Tầng ${room.roomFloor}` : ''}
+                    {viewLabel ? ` · ${viewLabel}` : ''}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-slate-500">
+            Bạn đã chọn trực tiếp số phòng cụ thể nên không cần chọn thêm tầng hay hướng nhìn ưu tiên.
+          </p>
         </div>
-        <label className="booking-choice"><input type="checkbox" checked={preferences.preferQuietRoom} onChange={(event) => onPreferences({ preferQuietRoom: event.target.checked })} /> Ưu tiên phòng yên tĩnh</label>
-        <label className="booking-choice"><input type="checkbox" disabled={roomCount < 2} checked={roomCount >= 2 && preferences.preferAdjacentRooms} onChange={(event) => onPreferences({ preferAdjacentRooms: event.target.checked })} /> Phòng gần nhau (từ 2 phòng)</label>
-      </fieldset>
-      <label>Ghi chú thêm<textarea rows={3} value={guest.specialRequests} onChange={(event) => change('specialRequests', event.target.value)} /></label>
+      ) : (
+        <fieldset className="booking-preferences">
+          <legend>Yêu cầu xếp phòng (cho phòng chưa chọn số)</legend>
+          <div className="booking-form-grid">
+            <label>Tầng ưu tiên<select value={preferences.floorPreference} onChange={(event) => onPreferences({ floorPreference: event.target.value as FloorPreference })}>
+              <option value="ANY">Tầng bất kỳ</option><option value="HIGH">Tầng cao</option><option value="LOW">Tầng thấp</option>
+            </select></label>
+            <label>Hướng nhìn ưu tiên (View)<select value={preferences.viewPreference ?? ''} onChange={(event) => onPreferences({ viewPreference: (event.target.value || undefined) as RoomViewType | undefined })}>
+              <option value="">Không yêu cầu (Bất kỳ)</option>
+              {ROOM_VIEW_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select></label>
+          </div>
+          <label className="booking-choice"><input type="checkbox" checked={preferences.preferQuietRoom} onChange={(event) => onPreferences({ preferQuietRoom: event.target.checked })} /> Ưu tiên phòng yên tĩnh</label>
+          <label className="booking-choice"><input type="checkbox" disabled={roomCount < 2} checked={roomCount >= 2 && preferences.preferAdjacentRooms} onChange={(event) => onPreferences({ preferAdjacentRooms: event.target.checked })} /> Phòng gần nhau (từ 2 phòng)</label>
+        </fieldset>
+      )}
+
+      <label>Ghi chú thêm<textarea rows={3} placeholder="Ví dụ: Giờ dự kiến đến nhận phòng, yêu cầu thêm gối, hỗ trợ đón sân bay..." value={guest.specialRequests} onChange={(event) => change('specialRequests', event.target.value)} /></label>
       <Button type="submit" className="booking-action">Tiếp tục</Button>
     </form>
   );

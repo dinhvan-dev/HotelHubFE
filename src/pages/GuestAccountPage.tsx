@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { AccountSettings } from '../features/auth/components/AccountSettings';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { http } from '../services';
 import { bookingApi } from '../features/booking/services/bookingApi';
 import { billingApi } from '../features/billing/services/billingApi';
+import { GuestWalletCard } from '../features/billing/components/GuestWalletCard';
 import { guestApi } from '../features/guest/services/guestApi';
 import { BookingDetailModal } from '../features/booking/components/BookingDetailModal';
 import { CancelBookingModal } from '../features/booking/components/CancelBookingModal';
@@ -42,6 +43,7 @@ import {
 export const GuestAccountPage: React.FC = () => {
   useDocumentTitle('Tài Khoản Của Tôi - HotelHub PMS');
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const currentUser = useAuthStore(selectCurrentUser);
   const logout = useAuthStore((state) => state.logout);
 
@@ -50,6 +52,7 @@ export const GuestAccountPage: React.FC = () => {
   const [cancelTarget, setCancelTarget] = useState<BookingResponse | null>(null);
   const [payingCode, setPayingCode] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
+  const [refundNotice, setRefundNotice] = useState('');
 
   const profileQuery = useQuery({
     queryKey: ['myProfile'],
@@ -168,8 +171,10 @@ export const GuestAccountPage: React.FC = () => {
 
       {/* 2. Khung Nội Dung 2 Cột */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Cột trái: Đơn đặt phòng của tôi + Thông tin cá nhân */}
+        {/* Cột trái: Ví HotelHub + Đơn đặt phòng của tôi + Thông tin cá nhân */}
         <div className="lg:col-span-2 space-y-6">
+          <GuestWalletCard />
+
           {/* Danh sách đơn đặt phòng của tôi */}
           <section className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -207,6 +212,19 @@ export const GuestAccountPage: React.FC = () => {
                 </Button>
               </div>
             </div>
+
+            {refundNotice && (
+              <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold rounded-xl flex items-center justify-between gap-3">
+                <span>{refundNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setRefundNotice('')}
+                  className="text-emerald-700 hover:underline shrink-0"
+                >
+                  Đóng
+                </button>
+              </div>
+            )}
 
             {actionError && (
               <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-xl">
@@ -262,7 +280,9 @@ export const GuestAccountPage: React.FC = () => {
                           </p>
                           <p className="text-slate-500 mt-0.5">
                             {b.roomNumber
-                              ? `Số phòng đã nhận: ${b.roomNumber}`
+                              ? b.status === 'CHECKED_IN' || b.status === 'CHECKED_OUT'
+                                ? `Phòng lưu trú: Phòng ${b.roomNumber}`
+                                : `Phòng đã đặt: Phòng ${b.roomNumber}`
                               : 'Số phòng vật lý sẽ được tự động phân bổ khi Check-in'}
                           </p>
                         </div>
@@ -393,7 +413,7 @@ export const GuestAccountPage: React.FC = () => {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-600 font-bold shrink-0">✓</span>
-                <span>Đặt cọc minh bạch qua VNPAY QR hoặc thanh toán trực tiếp tại quầy lễ tân.</span>
+                <span>Thanh toán linh hoạt qua <strong>Ví HotelHub</strong>, cổng <strong>VNPAY</strong> hoặc tiền mặt tại quầy; tiền hoàn cọc khi hủy đơn được cộng tức thì vào Ví.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-600 font-bold shrink-0">✓</span>
@@ -440,8 +460,20 @@ export const GuestAccountPage: React.FC = () => {
         onClose={() => setCancelTarget(null)}
         booking={cancelTarget}
         mode="guest"
-        onSuccess={() => {
+        onSuccess={(updatedBooking) => {
           myBookingsQuery.refetch();
+          void queryClient.invalidateQueries({ queryKey: ['myWallet'] });
+          void queryClient.invalidateQueries({ queryKey: ['myWalletTransactions'] });
+          const refunded = Number(updatedBooking?.refundedToWalletAmount ?? 0);
+          if (refunded > 0) {
+            setRefundNotice(
+              `Đã hủy đơn #${updatedBooking?.bookingCode ?? ''} và tự động hoàn ${formatCurrency(refunded)} vào Ví HotelHub của bạn!`
+            );
+          } else {
+            setRefundNotice(
+              `Đã hủy đơn #${updatedBooking?.bookingCode ?? ''} thành công.`
+            );
+          }
         }}
       />
     </div>

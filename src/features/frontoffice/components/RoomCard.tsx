@@ -17,6 +17,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({ room, onClick }) => {
       case 'OCCUPIED':
         return <User className="w-3.5 h-3.5" />;
       case 'VACANT_DIRTY':
+      case 'CLEANING':
         return <Sparkles className="w-3.5 h-3.5" />;
       case 'OUT_OF_SERVICE':
         return <ShieldAlert className="w-3.5 h-3.5" />;

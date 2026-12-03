@@ -16,7 +16,14 @@ import {
   AlertCircle,
   Clock,
   ArrowDownRight,
+  Wallet,
 } from 'lucide-react';
+import {
+  PAYMENT_METHOD_SHORT_LABELS,
+  PAYMENT_TYPE_LABELS,
+  type PaymentMethodType,
+  type PaymentTypeValue,
+} from '../constants/billingConstants';
 import { useAuthStore } from '../../../stores';
 
 interface ShiftReportModalProps {
@@ -108,17 +115,17 @@ export const ShiftReportModal: React.FC<ShiftReportModalProps> = ({ isOpen, onCl
         ) : (
           <div className="space-y-6">
             {/* KPI Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
               {/* Tiền mặt trong két */}
               <div className="rounded-2xl p-4 bg-emerald-50 border border-emerald-200">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-emerald-800">Tiền mặt trong két</span>
                   <Banknote className="w-4 h-4 text-emerald-700" />
                 </div>
-                <p className="text-xl font-bold text-emerald-900 mt-2">
+                <p className="text-lg font-bold text-emerald-900 mt-2 tabular-nums">
                   {formatCurrency(report.netCashInHand || 0)}
                 </p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">Tiền mặt thực tế cần bàn giao</p>
+                <p className="text-[11px] text-emerald-700 mt-0.5">Tiền mặt thực tế bàn giao</p>
               </div>
 
               {/* Thu tiền mặt */}
@@ -127,7 +134,7 @@ export const ShiftReportModal: React.FC<ShiftReportModalProps> = ({ isOpen, onCl
                   <span className="text-xs font-semibold text-blue-800">Tổng thu tiền mặt</span>
                   <ArrowDownRight className="w-4 h-4 text-blue-700" />
                 </div>
-                <p className="text-xl font-bold text-blue-900 mt-2">
+                <p className="text-lg font-bold text-blue-900 mt-2 tabular-nums">
                   {formatCurrency(report.totalCashCollected || 0)}
                 </p>
                 <p className="text-[11px] text-blue-700 mt-0.5">Tiền mặt thu tại quầy</p>
@@ -136,13 +143,25 @@ export const ShiftReportModal: React.FC<ShiftReportModalProps> = ({ isOpen, onCl
               {/* Thu online VNPAY */}
               <div className="rounded-2xl p-4 bg-indigo-50 border border-indigo-200">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-indigo-800">Thu trực tuyến (VNPay)</span>
+                  <span className="text-xs font-semibold text-indigo-800">Thu qua VNPAY</span>
                   <CreditCard className="w-4 h-4 text-indigo-700" />
                 </div>
-                <p className="text-xl font-bold text-indigo-900 mt-2">
+                <p className="text-lg font-bold text-indigo-900 mt-2 tabular-nums">
                   {formatCurrency(report.totalVnPayCollected || 0)}
                 </p>
                 <p className="text-[11px] text-indigo-700 mt-0.5">Chuyển khoản qua cổng</p>
+              </div>
+
+              {/* Thu qua Ví HotelHub */}
+              <div className="rounded-2xl p-4 bg-violet-50 border border-violet-200">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-violet-800">Thu qua Ví HotelHub</span>
+                  <Wallet className="w-4 h-4 text-violet-700" />
+                </div>
+                <p className="text-lg font-bold text-violet-900 mt-2 tabular-nums">
+                  {formatCurrency(report.totalWalletCollected || 0)}
+                </p>
+                <p className="text-[11px] text-violet-700 mt-0.5">Khấu trừ số dư Ví khách</p>
               </div>
 
               {/* Tổng hoàn tiền */}
@@ -151,10 +170,10 @@ export const ShiftReportModal: React.FC<ShiftReportModalProps> = ({ isOpen, onCl
                   <span className="text-xs font-semibold text-amber-800">Tổng tiền đã hoàn</span>
                   <RotateCcw className="w-4 h-4 text-amber-700" />
                 </div>
-                <p className="text-xl font-bold text-amber-900 mt-2">
+                <p className="text-lg font-bold text-amber-900 mt-2 tabular-nums">
                   {formatCurrency(report.totalRefunded || 0)}
                 </p>
-                <p className="text-[11px] text-amber-700 mt-0.5">Hoàn cọc / Hủy phòng</p>
+                <p className="text-[11px] text-amber-700 mt-0.5">Hoàn về Ví / Tiền mặt</p>
               </div>
             </div>
 
@@ -191,14 +210,27 @@ export const ShiftReportModal: React.FC<ShiftReportModalProps> = ({ isOpen, onCl
                             {tx.paymentCode || tx.id || `TX-${idx + 1}`}
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-                              {tx.paymentMethod}
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                tx.paymentMethod === 'WALLET'
+                                  ? 'bg-violet-100 text-violet-800'
+                                  : tx.paymentMethod === 'VN_PAY'
+                                    ? 'bg-indigo-100 text-indigo-800'
+                                    : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {PAYMENT_METHOD_SHORT_LABELS[tx.paymentMethod as PaymentMethodType] ?? tx.paymentMethod}
                             </span>
                           </td>
                           <td className="py-2.5 px-3 font-medium text-slate-700">
-                            {tx.paymentType}
+                            {PAYMENT_TYPE_LABELS[tx.paymentType as PaymentTypeValue] ?? tx.paymentType}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                          <td
+                            className={`py-2.5 px-3 text-right font-bold tabular-nums ${
+                              tx.paymentType === 'REFUND' ? 'text-rose-700' : 'text-slate-900'
+                            }`}
+                          >
+                            {tx.paymentType === 'REFUND' ? '-' : ''}
                             {formatCurrency(tx.amount)}
                           </td>
                           <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">

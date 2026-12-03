@@ -7,15 +7,15 @@ interface HousekeepingMetricsProps {
 }
 
 export const HousekeepingMetrics: React.FC<HousekeepingMetricsProps> = ({ tasks }) => {
-  const total = tasks.length;
+  const total = tasks.filter(task => task.taskStatus !== 'CANCELLED').length;
   const pending = tasks.filter((t) => (t.taskStatus || t.status) === 'PENDING').length;
   const inProgress = tasks.filter((t) => (t.taskStatus || t.status) === 'IN_PROGRESS').length;
   const completed = tasks.filter((t) => (t.taskStatus || t.status) === 'COMPLETED').length;
   const urgent = tasks.filter(
-    (t) => t.taskPriority === 'URGENT' && (t.taskStatus || t.status) !== 'COMPLETED'
+    (t) => t.taskPriority === 'URGENT' && (t.taskStatus === 'PENDING' || t.taskStatus === 'IN_PROGRESS')
   ).length;
 
-  const completionRate = total > 0 ? Math.round((completed / total) * 100) : 100;
+  const completionRate = total > 0 ? Math.round((completed / total) * 100) : null;
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -28,7 +28,7 @@ export const HousekeepingMetrics: React.FC<HousekeepingMetricsProps> = ({ tasks 
           <span className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5 block">
             {total}
           </span>
-          <span className="text-[10px] text-slate-400">công việc hôm nay</span>
+          <span className="text-[10px] text-slate-400">công việc trong danh sách</span>
         </div>
         <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
           <Layers className="w-5 h-5" />
@@ -76,7 +76,7 @@ export const HousekeepingMetrics: React.FC<HousekeepingMetricsProps> = ({ tasks 
           <span className="text-xl sm:text-2xl font-black text-emerald-700 mt-0.5 block">
             {completed}
           </span>
-          <span className="text-[10px] text-emerald-600 font-bold">Tỷ lệ: {completionRate}%</span>
+          {completionRate !== null && <span className="text-[10px] text-emerald-600 font-bold">Tỷ lệ: {completionRate}%</span>}
         </div>
         <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
           <CheckCircle2 className="w-5 h-5" />

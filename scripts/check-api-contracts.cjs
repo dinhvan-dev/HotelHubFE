@@ -25,6 +25,7 @@ async function run() {
   const { bookingApi } = load('src/features/booking/services/bookingApi.ts');
   const { guestApi } = load('src/features/guest/services/guestApi.ts');
   const { billingApi } = load('src/features/billing/services/billingApi.ts');
+  const { walletApi } = load('src/features/billing/services/walletApi.ts');
   const { propertyApi } = load('src/features/property/services/propertyApi.ts');
   const { adaptAvailability } = load('src/services/apiAdapters.ts');
   response = { success: true, data: [{ roomTypeId: 'type-1', basePrice: 800000, availableRoomsCount: 3 }] };
@@ -85,6 +86,19 @@ async function run() {
   assert.equal(calls.at(-1).method, 'get');
   assert.equal(calls.at(-1).args[0], '/api/v1/room-types/rt-1/rooms');
   assert.deepEqual(calls.at(-1).args[1].params, { viewType: 'OCEAN' });
-  console.log('PASS: DTO adaptation, request paths/payloads, room categories, room media upload, guest self-service, auto-assign, no-show, deposit, refund, guest history and VNPAY callback.');
+  response = { success: true, data: { balance: 500000, totalTopUp: 500000, totalRefunded: 0, totalSpent: 0, recentTransactions: [] } };
+  await walletApi.getMyWallet();
+  assert.equal(calls.at(-1).method, 'get');
+  assert.equal(calls.at(-1).args[0], '/api/v1/wallet/me');
+  response = { success: true, data: { items: [] } };
+  await walletApi.getMyWalletTransactions({ page: 0, size: 10 });
+  assert.equal(calls.at(-1).method, 'get');
+  assert.equal(calls.at(-1).args[0], '/api/v1/wallet/me/transactions');
+  response = { success: true, data: { paymentUrl: 'https://sandbox.vnpayment.vn/test' } };
+  await walletApi.createTopUpVnPayUrl({ amount: 200000 });
+  assert.equal(calls.at(-1).method, 'post');
+  assert.equal(calls.at(-1).args[0], '/api/v1/wallet/me/top-up/vnpay');
+  assert.deepEqual(calls.at(-1).args[1], { amount: 200000 });
+  console.log('PASS: DTO adaptation, request paths/payloads, room categories, room media upload, guest self-service, guest wallet, auto-assign, no-show, deposit, refund, guest history and VNPAY callback.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

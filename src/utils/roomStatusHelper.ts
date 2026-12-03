@@ -23,6 +23,13 @@ export const ROOM_STATUS_CONFIG: Record<RoomStatusType, RoomStatusConfig> = {
     borderClass: 'border-amber-500',
     textClass: 'text-amber-700',
   },
+  [RoomStatus.CLEANING]: {
+    label: ROOM_STATUS_LABELS[RoomStatus.CLEANING],
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
+    bgClass: 'bg-blue-50',
+    borderClass: 'border-blue-400',
+    textClass: 'text-blue-700',
+  },
   [RoomStatus.OCCUPIED]: {
     label: ROOM_STATUS_LABELS[RoomStatus.OCCUPIED],
     badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',

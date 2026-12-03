@@ -87,6 +87,15 @@ export const RoomStatusModal: React.FC<RoomStatusModalProps> = ({
           },
         ];
 
+      case 'CLEANING':
+        return [{
+          status: 'MAINTENANCE',
+          label: 'Đưa vào bảo trì',
+          description: 'Công việc buồng phòng sẽ tiếp tục sau khi xử lý sự cố.',
+          icon: <Wrench className="w-5 h-5 text-slate-600" />,
+          colorClass: 'border-slate-300 hover:bg-slate-50',
+        }];
+
       case 'MAINTENANCE':
       case 'OUT_OF_SERVICE':
         return [

@@ -9,8 +9,8 @@ export interface HousekeepingTaskResponse extends Partial<BaseEntity> {
   taskId?: string;
   id?: string;
   roomId?: string;
-  roomNumber: string;
-  floor: number;
+  roomNumber: string | null;
+  floor: number | null;
   roomTypeName?: string;
   taskType?: TaskTypeValue;
   taskStatus?: TaskStatusType;
@@ -21,7 +21,11 @@ export interface HousekeepingTaskResponse extends Partial<BaseEntity> {
   assignedStaffName?: string;
   assignedToName?: string;
   notes?: string;
-  minibarUsedItems?: string;
+  completionNotes?: string;
+  bookingId?: string;
+  minibarItems?: Record<string, number> | null;
+  minibarPostedAt?: ISODateTimeString | null;
+  inspectionPassed?: boolean | null;
   startTime?: ISODateTimeString;
   completedTime?: ISODateTimeString;
 }
@@ -34,31 +38,29 @@ export interface CreateTaskRequest {
   notes?: string;
 }
 
-export interface MinibarConsumptionItem {
-  id: string;
+export interface MinibarProduct {
+  code: string;
   name: string;
   unitPrice: number;
   parStock: number;
-  remaining: number;
-  consumed: number;
-  amount: number;
 }
 
 export interface CompleteTaskRequest {
   notes?: string;
-  minibarUsedItems?: string;
-  minibarTotalAmount?: number;
-  items?: MinibarConsumptionItem[];
+  minibarItems?: Record<string, number>;
+  inspectionPassed?: boolean;
 }
 
 export interface AssignTaskRequest {
-  staffId: string;
+  assignedStaffId: string;
 }
 
 export interface RoomCleaningSummaryResponse {
   totalRooms: number;
-  cleanRooms: number;
-  dirtyRooms: number;
+  vacantCleanRooms: number;
+  vacantDirtyRooms: number;
+  cleaningRooms: number;
   inProgressTasks: number;
   pendingTasks: number;
+  completedTasksToday: number;
 }

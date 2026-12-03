@@ -37,7 +37,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
   if (!booking) return null;
 
   const canCancel = booking.status === 'PENDING' || booking.status === 'CONFIRMED';
-  const canCheckIn = booking.status === 'CONFIRMED';
+  const canCheckIn = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
 
   return (
     <Modal
@@ -109,7 +109,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
             </div>
 
             <div>
-              <span className="text-slate-400 text-xs block">Số phòng vật lý gán:</span>
+              <span className="text-slate-400 text-xs block">Số phòng đã chọn / gán:</span>
               <strong className="text-blue-600 font-bold">
                 {booking.roomNumber ? `Phòng ${booking.roomNumber}` : 'Tự động phân bổ khi Check-in'}
               </strong>
@@ -162,7 +162,13 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
                             : 'bg-slate-200/70 text-slate-600'
                         }`}
                       >
-                        {item.roomNumber ? `Số phòng ${item.roomNumber}` : 'Chưa gán số phòng'}
+                        {item.roomNumber
+                          ? `Phòng ${item.roomNumber}${item.roomFloor != null ? ` · T${item.roomFloor}` : ''}${
+                              formatRoomViewLabel(item.roomViewType)
+                                ? ` · ${formatRoomViewLabel(item.roomViewType)}`
+                                : ''
+                            }`
+                          : 'Chưa gán số phòng'}
                       </span>
                       <span className="block font-bold text-slate-800 mt-0.5">
                         {formatCurrency(item.subtotal)}

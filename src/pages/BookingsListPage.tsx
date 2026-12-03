@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingApi } from '../features/booking/services/bookingApi';
 import { BookingDetailModal } from '../features/booking/components/BookingDetailModal';
 import { CancelBookingModal } from '../features/booking/components/CancelBookingModal';
+import { CheckInModal } from '../features/frontoffice/components/CheckInModal';
+import { WalkInBookingModal } from '../features/frontoffice/components/WalkInBookingModal';
 import type { BookingResponse, BookingDetailResponse } from '../features/booking/types/booking.types';
 import type { BookingStatusType } from '../features/booking/constants/bookingStatus';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
@@ -14,25 +15,30 @@ import { formatCurrency } from '../utils/formatCurrency';
 import { formatDate } from '../utils/formatDate';
 import {
   CalendarCheck2,
+  CheckCircle2,
   Search,
   Eye,
   XCircle,
   LogIn,
   Filter,
+  Plus,
   RefreshCw,
 } from 'lucide-react';
 
 export const BookingsListPage: React.FC = () => {
   useDocumentTitle('Quản Lý Đơn Đặt Phòng');
 
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [keyword, setKeyword] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<BookingStatusType | 'ALL'>('ALL');
   const [selectedBooking, setSelectedBooking] = useState<BookingDetailResponse | null>(null);
   const [cancelTargetBooking, setCancelTargetBooking] = useState<BookingResponse | null>(null);
+  const [checkInBookingCode, setCheckInBookingCode] = useState<string | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  const [isCounterModalOpen, setIsCounterModalOpen] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState('');
 
   const {
     data: res,
@@ -82,17 +88,37 @@ export const BookingsListPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => refetch()}
-          isLoading={isRefetching}
-          className="self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-4 h-4 mr-1.5 ${isRefetching ? 'animate-spin' : ''}`} />
-          Làm mới
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setFeedbackMsg('');
+              setIsCounterModalOpen(true);
+            }}
+            leftIcon={<Plus className="w-4 h-4" />}
+          >
+            Tạo đơn / Khách vãng lai
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => refetch()}
+            isLoading={isRefetching}
+          >
+            <RefreshCw className={`w-4 h-4 mr-1.5 ${isRefetching ? 'animate-spin' : ''}`} />
+            Làm mới
+          </Button>
+        </div>
       </div>
+
+      {feedbackMsg && (
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold rounded-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{feedbackMsg}</span>
+        </div>
+      )}
 
       {/* 2. Bộ lọc tìm kiếm & Trạng thái */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
@@ -205,12 +231,15 @@ export const BookingsListPage: React.FC = () => {
                           <Eye className="w-4 h-4" />
                         </button>
 
-                        {b.status === 'CONFIRMED' && (
+                        {(b.status === 'CONFIRMED' || b.status === 'PENDING') && (
                           <button
                             type="button"
-                            onClick={() => navigate('/dashboard/frontoffice')}
-                            className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
-                            title="Chuyển sang Quầy Lễ Tân Check-in"
+                            onClick={() => {
+                              setFeedbackMsg('');
+                              setCheckInBookingCode(b.bookingCode);
+                            }}
+                            className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                            title="Làm thủ tục nhận phòng (Check-in)"
                           >
                             <LogIn className="w-4 h-4" />
                           </button>
@@ -257,7 +286,11 @@ export const BookingsListPage: React.FC = () => {
           setCancelTargetBooking(booking);
           setIsCancelOpen(true);
         }}
-        onCheckIn={() => navigate('/dashboard/frontoffice')}
+        onCheckIn={(booking) => {
+          setIsDetailOpen(false);
+          setFeedbackMsg('');
+          setCheckInBookingCode(booking.bookingCode);
+        }}
       />
 
       {/* 5. Modal xác nhận hủy đơn */}
@@ -267,9 +300,47 @@ export const BookingsListPage: React.FC = () => {
         booking={cancelTargetBooking}
         onSuccess={() => {
           refetch();
+          void queryClient.invalidateQueries({ queryKey: ['arrivals'] });
+          void queryClient.invalidateQueries({ queryKey: ['floorPlan'] });
           setIsDetailOpen(false);
         }}
       />
+
+      {/* 6. Modal Check-in trực tiếp cho đơn đã đặt trước */}
+      {checkInBookingCode && (
+        <CheckInModal
+          key={checkInBookingCode}
+          isOpen={true}
+          onClose={() => setCheckInBookingCode(null)}
+          room={null}
+          initialBookingCode={checkInBookingCode}
+          onSuccess={() => {
+            setFeedbackMsg(`Đã hoàn tất Check-in đơn ${checkInBookingCode} thành công!`);
+            setCheckInBookingCode(null);
+            refetch();
+            void queryClient.invalidateQueries({ queryKey: ['floorPlan'] });
+            void queryClient.invalidateQueries({ queryKey: ['arrivals'] });
+          }}
+        />
+      )}
+
+      {/* 6. Modal tạo đơn đặt phòng tại quầy & khách vãng lai */}
+      {isCounterModalOpen && (
+        <WalkInBookingModal
+          isOpen={true}
+          defaultMode="walkin"
+          onClose={() => setIsCounterModalOpen(false)}
+          onSuccess={(created, checkedInImmediately) => {
+            const roomText = created.roomNumber ? ` · Phòng ${created.roomNumber}` : '';
+            setFeedbackMsg(
+              checkedInImmediately
+                ? `Đã tạo đơn ${created.bookingCode}${roomText} và hoàn tất Check-in cho khách vãng lai!`
+                : `Đã tạo đơn đặt phòng tại quầy ${created.bookingCode}${roomText} thành công!`
+            );
+            refetch();
+          }}
+        />
+      )}
     </div>
   );
 };

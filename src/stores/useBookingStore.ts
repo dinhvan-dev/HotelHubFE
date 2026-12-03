@@ -11,6 +11,10 @@ const DEFAULT_REDISSON_LOCK_TTL_SECONDS = 300; // 5 phút khóa giữ chỗ
 export interface BookingDraftItem {
   roomTypeId: string;
   selectionId?: string;
+  roomId?: string;
+  roomNumber?: string;
+  roomFloor?: number;
+  roomViewType?: RoomViewType;
   imageUrl?: string;
   roomTypeName: string;
   roomTypeCode?: string;

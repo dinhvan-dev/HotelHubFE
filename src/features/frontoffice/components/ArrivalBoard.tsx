@@ -5,17 +5,15 @@ import { bookingApi } from '../../booking/services/bookingApi';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
-import { Wand2 } from 'lucide-react';
+import { getTodayString } from '../../../utils/formatDate';
+import { DoorOpen, Wand2 } from 'lucide-react';
 
 interface ArrivalBoardProps {
   onCheckInBooking?: (bookingCode: string) => void;
 }
 
 export function ArrivalBoard({ onCheckInBooking }: ArrivalBoardProps) {
-  const [day, setDay] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  });
+  const [day, setDay] = useState<string>(() => getTodayString());
   const [page, setPage] = useState(0);
 
   const query = useQuery({
@@ -76,9 +74,17 @@ export function ArrivalBoard({ onCheckInBooking }: ArrivalBoardProps) {
                   className="flex flex-wrap justify-between items-center gap-3 py-3"
                 >
                   <div>
-                    <p className="font-semibold text-slate-900">
-                      {booking.guestName || booking.customerName}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-slate-900">
+                        {booking.guestName || booking.customerName}
+                      </p>
+                      {booking.roomNumber && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-mono font-bold">
+                          <DoorOpen className="w-3 h-3" aria-hidden="true" />
+                          Phòng {booking.roomNumber}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-slate-500">
                       <span className="font-mono font-bold text-blue-700">{booking.bookingCode}</span>{' '}
                       · {booking.guestPhone || booking.customerPhone}

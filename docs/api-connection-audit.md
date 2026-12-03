@@ -54,6 +54,8 @@ Bảng được tạo từ controller Java, các lời gọi HTTP trong frontend
 | `GET /api/v1/rooms/floor-plan` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
 | `GET /api/v1/rooms/number/{param}` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
 | `GET /api/v1/rooms/summary` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `GET /api/v1/wallet/me` | WalletController.java | src/features/billing/services/walletApi.ts | **Chưa có** |
+| `GET /api/v1/wallet/me/transactions` | WalletController.java | src/features/billing/services/walletApi.ts | **Chưa có** |
 | `PATCH /api/users/{param}/status` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
 | `PATCH /api/v1/guests/{param}/blacklist` | GuestController.java | src/features/guest/services/guestApi.ts | Có |
 | `PATCH /api/v1/housekeeping/tasks/{param}/complete` | HousekeepingController.java | src/features/housekeeping/services/housekeepingApi.ts | Có |
@@ -82,6 +84,7 @@ Bảng được tạo từ controller Java, các lời gọi HTTP trong frontend
 | `POST /api/v1/room-categories` | RoomCategoryController.java | src/features/property/services/propertyApi.ts | Có |
 | `POST /api/v1/room-types` | RoomTypeController.java | src/features/property/services/propertyApi.ts | Có |
 | `POST /api/v1/rooms` | RoomController.java | src/features/property/services/propertyApi.ts | Có |
+| `POST /api/v1/wallet/me/top-up/vnpay` | WalletController.java | src/features/billing/services/walletApi.ts | **Chưa có** |
 | `PUT /api/users/{param}/profile` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
 | `PUT /api/users/{param}/roles` | UserController.java | src/pages/admin/AdminStaffTab.tsx | Có |
 | `PUT /api/users/me` | UserController.java | src/features/auth/components/AccountSettings.tsx | Có |

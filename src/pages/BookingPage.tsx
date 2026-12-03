@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BedDouble, Building2, CreditCard } from 'lucide-react';
+import { ArrowLeft, BedDouble, Building2, CreditCard, Wallet } from 'lucide-react';
 import { ResortHeroImage } from '../components/common/Hospitality';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
@@ -17,9 +17,10 @@ import { RoomTypeCard } from '../features/booking/components/RoomTypeCard';
 import { bookingRequestItems, expandSelectedRooms, fitsGuests, makeSelectedRoom, reviewSelection, type GuestCount, type SelectedRoom } from '../features/booking/roomSelection';
 import { bookingApi } from '../features/booking/services/bookingApi';
 import { nextStayDay, validStay } from '../features/booking/stayDates';
-import type { BookingDetailResponse, RoomAvailabilityResponse } from '../features/booking/types/booking.types';
+import type { AvailableRoomOption, BookingDetailResponse, RoomAvailabilityResponse } from '../features/booking/types/booking.types';
 import { formatRoomViewLabel } from '../constants/roomView';
 import { billingApi } from '../features/billing/services/billingApi';
+import { walletApi } from '../features/billing/services/walletApi';
 import { guestApi } from '../features/guest/services/guestApi';
 import { propertyApi } from '../features/property/services/propertyApi';
 import type { UserResponse } from '../features/auth/types/auth.types';
@@ -27,12 +28,13 @@ import { useDocumentTitle } from '../hooks';
 import { usePermission } from '../hooks/usePermission';
 import { http } from '../services';
 import { useAuthStore, useBookingStore } from '../stores';
-import { calculateNights, getTodayString } from '../utils/formatDate';
+import { formatCurrency } from '../utils/formatCurrency';
+import { calculateNights, formatDate, getTodayString } from '../utils/formatDate';
 import { isValidCitizenId } from '../utils/validationHelper';
 
 type Stay = { checkInDate: string; checkOutDate: string };
 type Step = 'rooms' | 'details' | 'payment' | 'confirmation';
-type PaymentMethod = 'VNPAY' | 'HOTEL';
+type PaymentMethod = 'WALLET' | 'VNPAY' | 'HOTEL';
 
 function availabilityOptions({ checkInDate, checkOutDate }: Stay) {
   return {
@@ -80,6 +82,7 @@ export function BookingPage() {
     children: validGuestCount(searchParams.get('children'), 0, 4, currentDraft?.searchChildren ?? currentDraft?.items[0]?.children ?? 0),
   }));
   const [preferredRoom] = useState(() => searchParams.get('roomTypeId'));
+  const [preferredPhysicalRoomId] = useState(() => searchParams.get('roomId'));
   const autoSelectedPreferredRef = useRef(false);
   const [step, setStep] = useState<Step>('rooms');
   const [resumeId, setResumeId] = useState(() => readPendingBooking(user?.id));
@@ -89,6 +92,7 @@ export function BookingPage() {
   const [editRoom, setEditRoom] = useState<SelectedRoom | null>(null);
   const [guestDraft, setGuestDraft] = useState<Partial<GuestDetails>>({});
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('VNPAY');
+  const [walletPayFull, setWalletPayFull] = useState(false);
   const [createdBooking, setCreatedBooking] = useState<BookingDetailResponse | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -125,6 +129,18 @@ export function BookingPage() {
     enabled: isAuthenticated && !isStaff && step === 'details',
     retry: false,
   }).data?.data;
+  const myWalletQuery = useQuery({
+    queryKey: ['myWallet', user?.id],
+    queryFn: () => walletApi.getMyWallet(),
+    enabled: isAuthenticated && !isStaff && (step === 'details' || step === 'payment'),
+    retry: false,
+  });
+  const walletBalance = myWalletQuery.data?.data?.balance ?? 0;
+  const estimatedTotal = currentDraft?.totalEstimatedAmount ?? 0;
+  const estimatedDeposit = currentDraft?.depositAmount ?? Math.round(estimatedTotal * 0.3);
+  const walletRequiredAmount = walletPayFull ? estimatedTotal : estimatedDeposit;
+  const walletHasEnough = walletBalance >= walletRequiredAmount && walletRequiredAmount > 0;
+  const walletShortfall = Math.max(0, walletRequiredAmount - walletBalance);
   const guest: GuestDetails = {
     idType: guestDraft.idType ?? (guestProfile?.idType === 'PASSPORT' ? 'PASSPORT' : 'CITIZEN_ID'),
     idNumber: guestDraft.idNumber ?? guestProfile?.idNumber ?? '',
@@ -163,6 +179,7 @@ export function BookingPage() {
     () => (hasMatchingDraftDates ? expandSelectedRooms(currentDraft?.items ?? []) : []),
     [hasMatchingDraftDates, currentDraft?.items]
   );
+  const allRoomsPreAssigned = selected.length > 0 && selected.every((item) => Boolean(item.roomId));
   const nights = calculateNights(dates.checkInDate, dates.checkOutDate);
   const editAvailability = editRoom ? availableRooms.find((room) => room.roomTypeId === editRoom.roomTypeId) : undefined;
   const finalBooking = createdBooking ?? restoreBooking.data;
@@ -174,21 +191,79 @@ export function BookingPage() {
     children: String(guests.children),
   }).toString();
 
-  // Tự động chọn sẵn loại phòng khi khách bấm "Đặt phòng" hoặc "Đặt theo tầng & view phòng ..." từ /, /rooms hoặc /rooms/:roomTypeId
+  // Tự động chọn sẵn đúng phòng vật lý (hoặc loại phòng) khi khách bấm đặt từ /, /rooms hoặc /rooms/:roomTypeId
   useEffect(() => {
     if (!preferredRoom || !availability.isSuccess || autoSelectedPreferredRef.current) return;
     autoSelectedPreferredRef.current = true;
-    if (selected.some((item) => item.roomTypeId === preferredRoom)) return;
+
     const match = matchingRooms.find((room) => room.roomTypeId === preferredRoom && room.availableCount > 0);
     if (!match) return;
+
+    const typeItems = selected.filter((item) => item.roomTypeId === preferredRoom);
+
+    if (preferredPhysicalRoomId) {
+      if (selected.some((item) => item.roomId === preferredPhysicalRoomId)) return;
+      const chosenPhysical = match.availableRooms?.find(
+        (opt) => opt.roomId === preferredPhysicalRoomId && opt.available
+      );
+      if (!chosenPhysical) return;
+
+      let nextItems: SelectedRoom[];
+      const unassignedIndex = selected.findIndex(
+        (item) => item.roomTypeId === preferredRoom && !item.roomId
+      );
+      if (unassignedIndex >= 0) {
+        nextItems = selected.map((item, idx) =>
+          idx === unassignedIndex
+            ? {
+                ...item,
+                roomId: chosenPhysical.roomId,
+                roomNumber: chosenPhysical.roomNumber,
+                roomFloor: chosenPhysical.floor,
+                roomViewType: chosenPhysical.viewType ?? match.viewType,
+                imageUrl: chosenPhysical.coverImageUrl || item.imageUrl,
+              }
+            : item
+        );
+      } else if (typeItems.length < match.availableCount) {
+        nextItems = [...selected, makeSelectedRoom(match, guests, chosenPhysical)];
+      } else if (typeItems.length === 1 && match.availableCount === 1) {
+        nextItems = selected.map((item) =>
+          item.roomTypeId === preferredRoom ? makeSelectedRoom(match, guests, chosenPhysical) : item
+        );
+      } else {
+        return;
+      }
+
+      setDraft({
+        ...dates,
+        items: nextItems,
+        searchAdults: guests.adults,
+        searchChildren: guests.children,
+        lockedUntil: null,
+      });
+      return;
+    }
+
+    if (typeItems.length > 0) return;
+    const firstAvailablePhysical = match.availableRooms?.find((opt) => opt.available);
     setDraft({
       ...dates,
-      items: [...selected, makeSelectedRoom(match, guests)],
+      items: [...selected, makeSelectedRoom(match, guests, firstAvailablePhysical)],
       searchAdults: guests.adults,
       searchChildren: guests.children,
       lockedUntil: null,
     });
-  }, [preferredRoom, availability.isSuccess, matchingRooms, selected, dates, guests, setDraft]);
+  }, [
+    preferredRoom,
+    preferredPhysicalRoomId,
+    availability.isSuccess,
+    matchingRooms,
+    selected,
+    dates,
+    guests,
+    setDraft,
+  ]);
 
   useEffect(() => {
     if (step === 'rooms') return;
@@ -203,10 +278,109 @@ export function BookingPage() {
   function changeQuantity(room: RoomAvailabilityResponse, quantity: number) {
     if (busy || quantity < 0 || quantity > room.availableCount) return;
     const typeRooms = selected.filter((item) => item.roomTypeId === room.roomTypeId);
-    if (quantity > typeRooms.length) saveRooms([...selected, makeSelectedRoom(room, guests)]);
-    if (quantity < typeRooms.length) saveRooms(selected.filter((item) => item.selectionId !== typeRooms.at(-1)?.selectionId));
+    if (quantity > typeRooms.length) {
+      const usedRoomIds = new Set(
+        selected.map((item) => item.roomId).filter((id): id is string => Boolean(id))
+      );
+      const nextPhysical = room.availableRooms?.find(
+        (opt) => opt.available && !usedRoomIds.has(opt.roomId)
+      );
+      saveRooms([...selected, makeSelectedRoom(room, guests, nextPhysical)]);
+    }
+    if (quantity < typeRooms.length) {
+      saveRooms(selected.filter((item) => item.selectionId !== typeRooms.at(-1)?.selectionId));
+    }
     setError('');
   }
+
+  function handleTogglePhysicalRoom(
+    room: RoomAvailabilityResponse,
+    physicalRoom: AvailableRoomOption
+  ) {
+    if (busy || !physicalRoom.available) return;
+    setError('');
+
+    // Nếu số phòng này đang được chọn -> bỏ chọn
+    const existing = selected.find((item) => item.roomId === physicalRoom.roomId);
+    if (existing) {
+      saveRooms(selected.filter((item) => item.selectionId !== existing.selectionId));
+      setNotice('');
+      return;
+    }
+
+    const typeItems = selected.filter((item) => item.roomTypeId === room.roomTypeId);
+    const viewLabel = formatRoomViewLabel(physicalRoom.viewType ?? room.viewType);
+
+    // Nếu đã có slot chưa gắn số phòng cùng loại -> gán số phòng này vào slot đó
+    const unassigned = typeItems.find((item) => !item.roomId);
+    if (unassigned) {
+      saveRooms(
+        selected.map((item) =>
+          item.selectionId === unassigned.selectionId
+            ? {
+                ...item,
+                roomId: physicalRoom.roomId,
+                roomNumber: physicalRoom.roomNumber,
+                roomFloor: physicalRoom.floor,
+                roomViewType: physicalRoom.viewType ?? room.viewType,
+                imageUrl: physicalRoom.coverImageUrl || item.imageUrl,
+              }
+            : item
+        )
+      );
+      setNotice(
+        `Đã chọn Phòng ${physicalRoom.roomNumber} (${room.roomTypeName} · Tầng ${physicalRoom.floor}${
+          viewLabel ? ` · ${viewLabel}` : ''
+        }).`
+      );
+      return;
+    }
+
+    // Nếu loại phòng chỉ còn 1 phòng trống và khách đang chọn 1 phòng khác -> chuyển nhanh sang số phòng mới bấm
+    if (typeItems.length === 1 && room.availableCount === 1) {
+      saveRooms(
+        selected.map((item) =>
+          item.selectionId === typeItems[0].selectionId
+            ? makeSelectedRoom(room, guests, physicalRoom)
+            : item
+        )
+      );
+      setNotice(
+        `Đã đổi sang Phòng ${physicalRoom.roomNumber} (${room.roomTypeName} · Tầng ${physicalRoom.floor}${
+          viewLabel ? ` · ${viewLabel}` : ''
+        }).`
+      );
+      return;
+    }
+
+    if (typeItems.length >= room.availableCount) {
+      setNotice(
+        `${room.roomTypeName} hiện chỉ còn tối đa ${room.availableCount} phòng trống. Hãy bỏ chọn một số phòng trước khi chọn phòng khác.`
+      );
+      return;
+    }
+
+    saveRooms([...selected, makeSelectedRoom(room, guests, physicalRoom)]);
+    setNotice(
+      `Đã chọn Phòng ${physicalRoom.roomNumber} (${room.roomTypeName} · Tầng ${physicalRoom.floor}${
+        viewLabel ? ` · ${viewLabel}` : ''
+      }).`
+    );
+  }
+
+  const preferredRoomUnavailableNotice =
+    preferredPhysicalRoomId && availability.isSuccess
+      ? (() => {
+          if (selected.some((item) => item.roomId === preferredPhysicalRoomId)) return '';
+          const opt = availableRooms
+            .flatMap((r) => r.availableRooms ?? [])
+            .find((r) => r.roomId === preferredPhysicalRoomId);
+          if (opt && !opt.available) {
+            return `Phòng ${opt.roomNumber} hiện đã có khách đặt trong khoảng ngày ${formatDate(dates.checkInDate)} – ${formatDate(dates.checkOutDate)}. Vui lòng chọn số phòng trống khác bên dưới.`;
+          }
+          return '';
+        })()
+      : '';
 
   async function search(criteria: RoomSearchCriteriaPayload) {
     if (inFlight.current) return;
@@ -301,11 +475,21 @@ export function BookingPage() {
     await run(async () => {
       if (!isAuthenticated) { navigate('/login?redirect=/booking'); return; }
       if (createdBooking || !await checkSelection()) return;
+      const effectivePreferences = allRoomsPreAssigned
+        ? {
+            floorPreference: 'ANY' as const,
+            viewPreference: undefined,
+            preferQuietRoom: false,
+            preferAdjacentRooms: false,
+          }
+        : {
+            ...preferences,
+            preferAdjacentRooms: selected.length > 1 && preferences.preferAdjacentRooms,
+          };
       const request = {
         ...dates,
         items: bookingRequestItems(selected),
-        ...preferences,
-        preferAdjacentRooms: selected.length > 1 && preferences.preferAdjacentRooms,
+        ...effectivePreferences,
         specialRequests: guest.specialRequests.trim() || undefined,
       };
       const customer = {
@@ -316,7 +500,13 @@ export function BookingPage() {
         idNumber: guest.idNumber.trim(),
       };
       const online = paymentMethod === 'VNPAY';
-      const fingerprint = JSON.stringify([user?.id, request, customer, paymentMethod]);
+      const useWallet = !isStaff && paymentMethod === 'WALLET';
+      if (useWallet && !walletHasEnough) {
+        throw new Error(
+          `Số dư Ví HotelHub hiện tại (${formatCurrency(walletBalance)}) chưa đủ để thanh toán (${formatCurrency(walletRequiredAmount)}). Vui lòng nạp thêm vào Ví hoặc chọn phương thức khác.`
+        );
+      }
+      const fingerprint = JSON.stringify([user?.id, request, customer, paymentMethod, useWallet ? walletPayFull : false]);
       if (activeAttempt.current?.fingerprint !== fingerprint) {
         activeAttempt.current = { fingerprint, key: crypto.randomUUID() };
       }
@@ -345,12 +535,23 @@ export function BookingPage() {
           depositAmount: online ? currentDraft?.depositAmount ?? 0 : 0,
         }, config);
       } else {
+        const backendPaymentMethod =
+          paymentMethod === 'WALLET' ? 'WALLET' : paymentMethod === 'VNPAY' ? 'VN_PAY' : 'CASH';
         result = await bookingApi.createMyBooking({
-          ...request, ...customer, idNumber: customer.idNumber || undefined, payDepositOnline: online,
+          ...request,
+          ...customer,
+          idNumber: customer.idNumber || undefined,
+          payDepositOnline: online,
+          paymentMethod: backendPaymentMethod,
+          payFullAmount: useWallet && walletPayFull,
         }, config);
       }
       if (!result.success || !result.data) throw new Error(result.message || 'Chưa tạo được đơn đặt phòng.');
 
+      if (useWallet) {
+        void queryClient.invalidateQueries({ queryKey: ['myWallet'] });
+        void queryClient.invalidateQueries({ queryKey: ['myWalletTransactions'] });
+      }
       setCreatedBooking(result.data);
       clearDraft();
       setStep('confirmation');
@@ -384,7 +585,8 @@ export function BookingPage() {
                 <h1 id="room-selection-heading" tabIndex={-1}>Chọn phòng của bạn</h1>
                 <p className="booking-muted">Xem giá theo ngày lưu trú và chọn phòng phù hợp với số khách.</p>
                 {notice ? <p className="booking-notice" role="status">{notice}</p>
-                  : (preferences.viewPreference || (preferences.floorPreference !== 'ANY') || guest.specialRequests) ? (
+                  : preferredRoomUnavailableNotice ? <p className="booking-notice booking-error" role="status">{preferredRoomUnavailableNotice}</p>
+                  : !allRoomsPreAssigned && (preferences.viewPreference || (preferences.floorPreference !== 'ANY') || guest.specialRequests) ? (
                     <p className="booking-notice" role="status">
                       Đang áp dụng sở thích xếp phòng:
                       {preferences.floorPreference === 'HIGH' ? ' Tầng cao' : preferences.floorPreference === 'LOW' ? ' Tầng thấp' : ''}
@@ -404,12 +606,21 @@ export function BookingPage() {
                   : <>
                     {preferredRoom && !matchingRooms.some((room) => room.roomTypeId === preferredRoom && room.availableCount > 0) &&
                       <p className="booking-notice" role="status">Hạng phòng bạn quan tâm không có phòng phù hợp cho lựa chọn này.</p>}
-                    <div className="booking-room-list">{visibleRooms.map((room) => <RoomTypeCard
-                      key={room.roomTypeId} room={room} preferred={room.roomTypeId === preferredRoom}
-                      selectedQuantity={selected.filter((item) => item.roomTypeId === room.roomTypeId).length}
-                      onQuantityChange={changeQuantity}
-                      detailSearch={detailSearch}
-                    />)}</div>
+                    <div className="booking-room-list">{visibleRooms.map((room) => {
+                      const roomSelectedItems = selected.filter((item) => item.roomTypeId === room.roomTypeId);
+                      return (
+                        <RoomTypeCard
+                          key={room.roomTypeId}
+                          room={room}
+                          preferred={room.roomTypeId === preferredRoom}
+                          selectedQuantity={roomSelectedItems.length}
+                          selectedItems={roomSelectedItems}
+                          onTogglePhysicalRoom={handleTogglePhysicalRoom}
+                          onQuantityChange={changeQuantity}
+                          detailSearch={detailSearch}
+                        />
+                      );
+                    })}</div>
                   </>}
               </section>
               <BookingSummary items={selected} {...dates} nights={nights} totalPrice={currentDraft?.totalEstimatedAmount ?? 0}
@@ -469,20 +680,165 @@ export function BookingPage() {
                   {error && <p className="booking-notice booking-error" role="alert">{error}</p>}
                   {step === 'details' ? <BookingCustomerForm guest={guest} showId={isStaff || !guestProfile} requireId={!isStaff && !guestProfile}
                     onChange={(changes) => setGuestDraft((previous) => ({ ...previous, ...changes }))}
-                    preferences={preferences} roomCount={selected.length} onPreferences={setPreferences}
+                    preferences={preferences} roomCount={selected.length} selectedRooms={selected} onPreferences={setPreferences}
                     onContinue={() => { setGuestDraft(guest); setError(''); setStep('payment'); }}
                   /> : <form className="booking-panel booking-payment" onSubmit={submitBooking}>
                     <h1 id="checkout-heading" tabIndex={-1}>Phương thức thanh toán</h1>
                     <fieldset disabled={busy}>
                       <legend className="sr-only">Chọn phương thức thanh toán</legend>
-                      <label><CreditCard size={22} aria-hidden="true" /><span><strong>Đặt cọc trực tuyến qua VNPAY</strong><small>Thanh toán trên cổng VNPAY sau khi tạo đơn.</small></span><input type="radio" name="payment" value="VNPAY" checked={paymentMethod === 'VNPAY'} onChange={() => setPaymentMethod('VNPAY')} /></label>
-                      <label><Building2 size={22} aria-hidden="true" /><span><strong>Thanh toán tại khách sạn</strong><small>Thanh toán khi làm thủ tục nhận phòng.</small></span><input type="radio" name="payment" value="HOTEL" checked={paymentMethod === 'HOTEL'} onChange={() => setPaymentMethod('HOTEL')} /></label>
+                      {!isStaff && (
+                        <label>
+                          <Wallet size={22} aria-hidden="true" />
+                          <span>
+                            <strong className="flex flex-wrap items-center gap-2">
+                              Thanh toán bằng Ví HotelHub
+                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                                Số dư: {myWalletQuery.isLoading ? '...' : formatCurrency(walletBalance)}
+                              </span>
+                            </strong>
+                            <small>Dùng tiền đã nạp hoặc tiền hoàn cọc trong tài khoản để xác nhận phòng ngay lập tức.</small>
+                          </span>
+                          <input
+                            type="radio"
+                            name="payment"
+                            value="WALLET"
+                            checked={paymentMethod === 'WALLET'}
+                            onChange={() => setPaymentMethod('WALLET')}
+                          />
+                        </label>
+                      )}
+                      <label>
+                        <CreditCard size={22} aria-hidden="true" />
+                        <span>
+                          <strong>Đặt cọc trực tuyến qua VNPAY</strong>
+                          <small>Thanh toán cọc 30% qua cổng VNPAY (QR / ATM / Thẻ). Nếu hủy phòng sau này, tiền hoàn sẽ được cộng tự động vào Ví HotelHub.</small>
+                        </span>
+                        <input
+                          type="radio"
+                          name="payment"
+                          value="VNPAY"
+                          checked={paymentMethod === 'VNPAY'}
+                          onChange={() => setPaymentMethod('VNPAY')}
+                        />
+                      </label>
+                      <label>
+                        <Building2 size={22} aria-hidden="true" />
+                        <span>
+                          <strong>Thanh toán tiền mặt tại khách sạn</strong>
+                          <small>Xác nhận giữ phòng và thanh toán tiền mặt trực tiếp tại quầy lễ tân khi nhận phòng.</small>
+                        </span>
+                        <input
+                          type="radio"
+                          name="payment"
+                          value="HOTEL"
+                          checked={paymentMethod === 'HOTEL'}
+                          onChange={() => setPaymentMethod('HOTEL')}
+                        />
+                      </label>
                     </fieldset>
-                    <Button type="submit" isLoading={busy} className="booking-action" disabled={selected.length === 0}>{paymentMethod === 'VNPAY' ? 'Đặt phòng và mở VNPAY' : 'Xác nhận đặt phòng'}</Button>
+
+                    {!isStaff && paymentMethod === 'WALLET' && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                        <p className="text-xs font-bold text-slate-700">Chọn mức thanh toán từ Ví HotelHub:</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setWalletPayFull(false)}
+                            className={`p-3 rounded-xl border text-left transition-all ${
+                              !walletPayFull
+                                ? 'border-[var(--color-primary)] bg-white shadow-xs ring-1 ring-[var(--color-primary)]'
+                                : 'border-slate-200 bg-white/70 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="block text-xs font-bold text-slate-900">Đặt cọc 30% giữ phòng</span>
+                            <span className="block text-sm font-black text-blue-700 tabular-nums mt-0.5">
+                              {formatCurrency(estimatedDeposit)}
+                            </span>
+                            <span className="block text-[11px] text-slate-500 mt-0.5">
+                              Phần còn lại thanh toán khi check-out
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setWalletPayFull(true)}
+                            className={`p-3 rounded-xl border text-left transition-all ${
+                              walletPayFull
+                                ? 'border-[var(--color-primary)] bg-white shadow-xs ring-1 ring-[var(--color-primary)]'
+                                : 'border-slate-200 bg-white/70 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="block text-xs font-bold text-slate-900">Thanh toán toàn bộ 100%</span>
+                            <span className="block text-sm font-black text-emerald-700 tabular-nums mt-0.5">
+                              {formatCurrency(estimatedTotal)}
+                            </span>
+                            <span className="block text-[11px] text-slate-500 mt-0.5">
+                              Trả đủ tiền phòng ngay, nhận phòng cực nhanh
+                            </span>
+                          </button>
+                        </div>
+
+                        {walletHasEnough ? (
+                          <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                            Đủ số dư! Hệ thống sẽ trừ <strong>{formatCurrency(walletRequiredAmount)}</strong> từ Ví HotelHub và xác nhận đơn ngay. Số dư còn lại dự kiến:{' '}
+                            <strong className="tabular-nums">{formatCurrency(walletBalance - walletRequiredAmount)}</strong>.
+                          </p>
+                        ) : (
+                          <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2.5 space-y-1.5">
+                            <p>
+                              Số dư Ví hiện tại (<strong>{formatCurrency(walletBalance)}</strong>) chưa đủ để thanh toán{' '}
+                              <strong>{formatCurrency(walletRequiredAmount)}</strong> (còn thiếu{' '}
+                              <strong className="tabular-nums">{formatCurrency(walletShortfall)}</strong>).
+                            </p>
+                            <Link
+                              to="/account"
+                              className="inline-block font-bold text-blue-700 hover:underline"
+                            >
+                              Nạp thêm tiền vào Ví HotelHub qua VNPAY →
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      isLoading={busy}
+                      className="booking-action"
+                      disabled={selected.length === 0 || (!isStaff && paymentMethod === 'WALLET' && !walletHasEnough)}
+                    >
+                      {paymentMethod === 'VNPAY'
+                        ? 'Đặt phòng và mở VNPAY'
+                        : paymentMethod === 'WALLET'
+                          ? `Trừ Ví ${formatCurrency(walletRequiredAmount)} & Xác nhận`
+                          : 'Xác nhận đặt phòng'}
+                    </Button>
                   </form>}
                 </div>
-                <BookingSummary items={selected} {...dates} nights={nights} totalPrice={currentDraft?.totalEstimatedAmount ?? 0}
-                  depositAmount={step === 'payment' && paymentMethod === 'VNPAY' ? currentDraft?.depositAmount : undefined} />
+                <BookingSummary
+                  items={selected}
+                  {...dates}
+                  nights={nights}
+                  totalPrice={estimatedTotal}
+                  depositAmount={
+                    step === 'payment'
+                      ? paymentMethod === 'VNPAY'
+                        ? estimatedDeposit
+                        : !isStaff && paymentMethod === 'WALLET'
+                          ? walletRequiredAmount
+                          : undefined
+                      : undefined
+                  }
+                  depositLabel={
+                    paymentMethod === 'WALLET'
+                      ? walletPayFull
+                        ? 'Trừ Ví thanh toán (100%)'
+                        : 'Trừ Ví đặt cọc (30%)'
+                      : 'Tiền cọc VNPAY (30%)'
+                  }
+                />
               </div>
             </div>
           )}
@@ -497,7 +853,10 @@ export function BookingPage() {
       </Modal>
       <Modal isOpen={Boolean(editRoom)} title="Chỉnh sửa số khách" onClose={() => setEditRoom(null)}>
         {editRoom && <div className="booking-dialog-form">
-          <p>{editRoom.roomTypeName}</p>
+          <p>
+            {editRoom.roomTypeName}
+            {editRoom.roomNumber ? ` · Phòng ${editRoom.roomNumber}` : ''}
+          </p>
           <div className="booking-guest-row"><span>Người lớn</span><QuantityStepper label="người lớn" min={1} max={6}
             value={editRoom.adults} onChange={(adults) => setEditRoom({ ...editRoom, adults })} /></div>
           <div className="booking-guest-row"><span>Trẻ em</span><QuantityStepper label="trẻ em" max={4} value={editRoom.children}

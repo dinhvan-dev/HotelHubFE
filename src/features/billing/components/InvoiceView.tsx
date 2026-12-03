@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { BillingOperations } from './BillingOperations';
 import type { BillSummaryResponse } from '../types/invoice.types';
+import {
+  PAYMENT_METHOD_SHORT_LABELS,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_TYPE_LABELS,
+  type PaymentMethodType,
+  type PaymentStatusType,
+  type PaymentTypeValue,
+} from '../constants/billingConstants';
 import { PaymentModal } from './PaymentModal';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
@@ -175,22 +183,42 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ bill, onPrint, onRefre
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {bill.payments.map((p, idx) => (
-                  <tr key={p.id || p.paymentId || idx} className="hover:bg-slate-50/50">
-                    <td className="p-2.5 text-center text-slate-400">{idx + 1}</td>
-                    <td className="p-2.5 font-medium text-slate-800">{p.paymentMethod}</td>
-                    <td className="p-2.5 text-slate-600">{p.paymentType}</td>
-                    <td className="p-2.5 font-mono text-slate-500">{p.paymentCode || 'N/A'}</td>
-                    <td className="p-2.5 text-right font-bold text-emerald-600">
-                      {formatCurrency(p.amount)}
-                    </td>
-                    <td className="p-2.5 text-center">
-                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {p.paymentStatus}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {bill.payments.map((p, idx) => {
+                  const isRefund = p.paymentType === 'REFUND';
+                  return (
+                    <tr key={p.id || p.paymentId || idx} className="hover:bg-slate-50/50">
+                      <td className="p-2.5 text-center text-slate-400">{idx + 1}</td>
+                      <td className="p-2.5 font-medium text-slate-800">
+                        {PAYMENT_METHOD_SHORT_LABELS[p.paymentMethod as PaymentMethodType] ?? p.paymentMethod}
+                      </td>
+                      <td className="p-2.5 text-slate-600">
+                        {PAYMENT_TYPE_LABELS[p.paymentType as PaymentTypeValue] ?? p.paymentType}
+                      </td>
+                      <td className="p-2.5 font-mono text-slate-500">{p.paymentCode || 'N/A'}</td>
+                      <td
+                        className={`p-2.5 text-right font-bold tabular-nums ${
+                          isRefund ? 'text-rose-600' : 'text-emerald-600'
+                        }`}
+                      >
+                        {isRefund ? '-' : ''}
+                        {formatCurrency(p.amount)}
+                      </td>
+                      <td className="p-2.5 text-center">
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+                            p.paymentStatus === 'FAILED'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : p.paymentStatus === 'PENDING'
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {PAYMENT_STATUS_LABELS[p.paymentStatus as PaymentStatusType] ?? p.paymentStatus}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

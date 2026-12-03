@@ -561,10 +561,11 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
                   </label>
                   <select
                     name="status"
-                    defaultValue={selectedRoom.status}
+                    defaultValue={selectedRoom.status === 'CLEANING' ? 'MAINTENANCE' : selectedRoom.status}
                     className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
                   >
-                    {Object.entries(ROOM_STATUS_LABELS).map(([val, label]) => (
+                    {Object.entries(ROOM_STATUS_LABELS).filter(([val]) => val !== 'CLEANING' &&
+                      (selectedRoom.status !== 'CLEANING' || val === 'MAINTENANCE')).map(([val, label]) => (
                       <option key={val} value={val}>
                         {label}
                       </option>

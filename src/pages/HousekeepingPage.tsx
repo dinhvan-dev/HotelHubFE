@@ -4,10 +4,12 @@ import { usePermission } from '../hooks/usePermission';
 import { useQuery } from '@tanstack/react-query';
 import { housekeepingApi } from '../features/housekeeping/services/housekeepingApi';
 import { TaskListByFloor } from '../features/housekeeping/components/TaskListByFloor';
-import {
-  MinibarChecklist,
-  type MinibarChecklistResult,
-} from '../features/housekeeping/components/MinibarChecklist';
+import { TaskDetails } from '../features/housekeeping/components/TaskDetails';
+import { MinibarChecklist } from '../features/housekeeping/components/MinibarChecklist';
+import { CompleteCleaningForm } from '../features/housekeeping/components/CompleteCleaningForm';
+import { TASK_STATUS_LABELS, TASK_TYPE_LABELS } from '../features/housekeeping/constants/housekeepingConstants';
+import type { CompleteTaskRequest, HousekeepingTaskResponse } from '../features/housekeeping/types/housekeeping.types';
+import { getErrorMessage } from '../utils/errorHandler';
 import { HousekeepingMetrics } from '../features/housekeeping/components/HousekeepingMetrics';
 import { TaskFilterBar } from '../features/housekeeping/components/TaskFilterBar';
 import { Modal } from '../components/ui/Modal';
@@ -28,18 +30,23 @@ import {
   Brush,
 } from 'lucide-react';
 
+type TaskAction = 'start' | 'complete';
+
 export const HousekeepingPage: React.FC = () => {
   useDocumentTitle('Công Việc Buồng Phòng & Minibar');
 
   const user = useAuthStore((s) => s.user);
-  const { can } = usePermission();
+  const { can, isHousekeeper } = usePermission();
+  const canDispatch = can('createCleaningTask');
   const staffName = user?.fullName || user?.username || 'Nhân viên';
 
-  const [activeTask, setActiveTask] = useState<{ id: string; roomNumber: string } | null>(null);
+  const [taskDialog, setTaskDialog] = useState<{ action: TaskAction; task: HousekeepingTaskResponse } | null>(null);
+  const activeTask = taskDialog?.task;
+  const isStarting = taskDialog?.action === 'start';
+  const isClaiming = isHousekeeper && !activeTask?.assignedStaffId;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [actionError, setActionError] = useState('');
-  const [startingTask, setStartingTask] = useState<string | null>(null);
   const [showMetricsMobile, setShowMetricsMobile] = useState(false);
 
   // Bộ lọc
@@ -52,15 +59,23 @@ export const HousekeepingPage: React.FC = () => {
   const {
     data: tasksRes,
     isLoading,
+    isError,
     refetch,
     isRefetching,
   } = useQuery({
     queryKey: ['housekeepingTasks'],
-    queryFn: () => housekeepingApi.getTasks(),
+    queryFn: async () => {
+      const result = await housekeepingApi.getTasks();
+      if (!result.success) throw new Error(result.message);
+      return result;
+    },
     refetchInterval: 15000,
   });
 
   const rawTasks = useMemo(() => tasksRes?.data || [], [tasksRes?.data]);
+  const roomTasks = useMemo(() => rawTasks.filter(task => !!task.roomNumber), [rawTasks]);
+  const unlinkedTasks = rawTasks.filter(task => !task.roomNumber &&
+    (!onlyMine || (!!user?.id && task.assignedStaffId === user.id)));
   const cleaningSummary = useQuery({ queryKey: ['cleaningSummary'], queryFn: async () => {
     const result = await housekeepingApi.getCleaningSummary();
     if (!result.success) throw new Error(result.message);
@@ -68,45 +83,44 @@ export const HousekeepingPage: React.FC = () => {
   }, refetchInterval: 15000 });
 
   // Thống kê nhanh
-  const totalTasks = rawTasks.length;
+  const totalTasks = roomTasks.length;
   const completedTasks = useMemo(
-    () => rawTasks.filter((t) => (t.taskStatus || t.status) === 'COMPLETED').length,
-    [rawTasks]
+    () => roomTasks.filter((t) => (t.taskStatus || t.status) === 'COMPLETED').length,
+    [roomTasks]
   );
   const inProgressTasks = useMemo(
-    () => rawTasks.filter((t) => (t.taskStatus || t.status) === 'IN_PROGRESS').length,
-    [rawTasks]
+    () => roomTasks.filter((t) => (t.taskStatus || t.status) === 'IN_PROGRESS').length,
+    [roomTasks]
   );
   const pendingTasks = useMemo(
-    () => rawTasks.filter((t) => (t.taskStatus || t.status) === 'PENDING').length,
-    [rawTasks]
+    () => roomTasks.filter((t) => (t.taskStatus || t.status) === 'PENDING').length,
+    [roomTasks]
   );
 
   // Danh sách phòng cần dọn gấp (URGENT) chưa hoàn thành
   const urgentTasks = useMemo(() => {
-    return rawTasks.filter(
+    return roomTasks.filter(
       (t) =>
         (t.taskPriority === 'URGENT' || t.priority === 'URGENT') &&
-        t.taskStatus !== 'COMPLETED' &&
-        t.status !== 'COMPLETED'
+        (t.taskStatus === 'PENDING' || t.taskStatus === 'IN_PROGRESS')
     );
-  }, [rawTasks]);
+  }, [roomTasks]);
 
   // Lấy danh sách các tầng có sẵn từ dữ liệu
   const availableFloors = useMemo(() => {
     const set = new Set<number>();
-    rawTasks.forEach((t) => {
-      if (t.floor) set.add(t.floor);
+    roomTasks.forEach((t) => {
+      if (t.floor != null) set.add(t.floor);
     });
     return Array.from(set).sort((a, b) => a - b);
-  }, [rawTasks]);
+  }, [roomTasks]);
 
   // Áp dụng bộ lọc
   const filteredTasks = useMemo(() => {
-    return rawTasks.filter((t) => {
+    return roomTasks.filter((t) => {
       if (onlyMine && (!user?.id || t.assignedStaffId !== user.id)) return false;
       // 1. Tìm theo số phòng
-      if (keyword.trim() && !t.roomNumber.toLowerCase().includes(keyword.trim().toLowerCase())) {
+      if (keyword.trim() && !t.roomNumber?.toLowerCase().includes(keyword.trim().toLowerCase())) {
         return false;
       }
       // 2. Lọc theo tầng
@@ -125,39 +139,57 @@ export const HousekeepingPage: React.FC = () => {
       }
       return true;
     });
-  }, [rawTasks, keyword, selectedFloor, selectedStatus, selectedPriority, onlyMine, user]);
+  }, [roomTasks, keyword, selectedFloor, selectedStatus, selectedPriority, onlyMine, user]);
 
-  const handleStart = async (taskId: string) => {
-    if (startingTask) return;
-    setStartingTask(taskId);
+  function openTaskDialog(action: TaskAction, task: HousekeepingTaskResponse) {
+    setTaskDialog({ action, task });
+    setActionError('');
+    setSuccessMsg('');
+  }
+
+  const handleStart = async () => {
+    const id = activeTask?.taskId || activeTask?.id;
+    if (!activeTask || !id || isSubmitting) return;
+    setIsSubmitting(true);
     setActionError('');
     try {
-      await housekeepingApi.startCleaning(taskId);
-      await refetch();
-    } catch {
-      setActionError('Không thể bắt đầu công việc. Vui lòng thử lại.');
+      const result = await housekeepingApi.startCleaning(id);
+      if (!result.success) throw new Error(result.message);
+      setSuccessMsg(isClaiming
+        ? `Đã nhận và bắt đầu công việc phòng ${activeTask.roomNumber}.`
+        : `Đã xác nhận bắt đầu công việc phòng ${activeTask.roomNumber}.`);
+      setTaskDialog(null);
+      await Promise.all([refetch(), cleaningSummary.refetch()]);
+      setSelectedStatus(status => status === 'PENDING' ? 'IN_PROGRESS' : status);
+    } catch (failure) {
+      setActionError(getErrorMessage(failure, 'Không thể bắt đầu công việc.'));
+      void refetch();
     } finally {
-      setStartingTask(null);
+      setIsSubmitting(false);
     }
   };
 
-  const handleComplete = async (result: MinibarChecklistResult) => {
-    if (!activeTask) return;
+  const handleComplete = async (request: CompleteTaskRequest) => {
+    const id = activeTask?.taskId || activeTask?.id;
+    if (!activeTask || !id || isSubmitting) return;
     setIsSubmitting(true);
+    setActionError('');
     try {
-      await housekeepingApi.completeCleaning(activeTask.id, {
-        notes: [result.notes, result.summary].filter(Boolean).join(' · ').slice(0, 500),
-      });
-
-      setSuccessMsg(
-        `Đã hoàn tất dọn dẹp Phòng ${activeTask.roomNumber}! Phòng đã chuyển sang SẠCH SẼ (VACANT_CLEAN).`
-      );
-      setTimeout(() => setSuccessMsg(''), 5000);
-
-      setActiveTask(null);
-      refetch();
-    } catch {
-      setActionError('Không thể hoàn tất công việc. Vui lòng thử lại.');
+      const result = await housekeepingApi.completeCleaning(id, request);
+      if (!result.success) throw new Error(result.message);
+      const room = activeTask.roomNumber;
+      if (activeTask.taskType === 'MINIBAR_CHECK') {
+        setSuccessMsg(`Đã gửi kết quả minibar phòng ${room} cho lễ tân.`);
+      } else if (activeTask.taskType === 'INSPECTION') {
+        setSuccessMsg(request.inspectionPassed ? `Phòng ${room} đã đạt kiểm tra vệ sinh.` : `Phòng ${room} cần dọn lại.`);
+      } else {
+        setSuccessMsg(`Đã xác nhận dọn xong phòng ${room}.`);
+      }
+      setTaskDialog(null);
+      await Promise.all([refetch(), cleaningSummary.refetch()]);
+      setSelectedStatus(status => status === 'IN_PROGRESS' ? 'COMPLETED' : status);
+    } catch (failure) {
+      setActionError(getErrorMessage(failure, 'Không thể hoàn tất công việc.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -212,7 +244,7 @@ export const HousekeepingPage: React.FC = () => {
       </div>
 
       {/* Thông báo lỗi thao tác nếu có */}
-      {actionError && (
+      {actionError && !taskDialog && (
         <div role="alert" className="p-4 bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold rounded-2xl animate-shake">
           {actionError}
         </div>
@@ -220,7 +252,7 @@ export const HousekeepingPage: React.FC = () => {
 
       {/* Thông báo thành công */}
       {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold rounded-2xl flex items-center gap-2.5 animate-fadeIn shadow-xs">
+        <div role="status" className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold rounded-2xl flex items-center gap-2.5 animate-fadeIn shadow-xs">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
         </div>
@@ -234,13 +266,13 @@ export const HousekeepingPage: React.FC = () => {
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="text-sm font-black text-rose-950 flex items-center gap-2">
-              Có {urgentTasks.length} phòng cần DỌN GẤP (Bàn giao khách check-in sớm):
+              Có {urgentTasks.length} công việc cần xử lý gấp
             </h4>
             <div className="flex flex-wrap gap-2 mt-2">
               {urgentTasks.map((t) => (
                 <button
                   key={t.id}
-                  onClick={() => setKeyword(t.roomNumber)}
+                  onClick={() => setKeyword(t.roomNumber ?? '')}
                   className="px-3 py-1 bg-rose-600 text-white text-xs font-black rounded-lg shadow-xs hover:bg-rose-700 active:scale-95 transition-all flex items-center gap-1"
                 >
                   <Flame className="w-3 h-3 fill-current" /> Phòng {t.roomNumber}
@@ -348,7 +380,7 @@ export const HousekeepingPage: React.FC = () => {
             Tất cả tầng
           </button>
           {availableFloors.map((fl) => {
-            const countInFloor = rawTasks.filter((t) => t.floor === fl).length;
+            const countInFloor = roomTasks.filter((t) => t.floor === fl).length;
             return (
               <button
                 key={fl}
@@ -369,12 +401,14 @@ export const HousekeepingPage: React.FC = () => {
 
       {/* 4. Thống Kê Năng Suất (Hiển thị desktop hoặc khi mở rộng trên mobile) */}
       <div className={`${showMetricsMobile ? 'block' : 'hidden md:block'} transition-all`}>
-        <HousekeepingMetrics tasks={rawTasks} />
-        {cleaningSummary.data && <p className="mt-3 text-sm text-slate-600">Tình trạng toàn khách sạn: {cleaningSummary.data.cleanRooms} phòng sạch · {cleaningSummary.data.dirtyRooms} phòng cần dọn · {cleaningSummary.data.inProgressTasks} việc đang làm.</p>}
+        <HousekeepingMetrics tasks={roomTasks} />
+        {cleaningSummary.data && <p className="mt-3 text-sm text-slate-600">
+          {cleaningSummary.data.vacantCleanRooms} phòng sạch · {cleaningSummary.data.vacantDirtyRooms} phòng chờ dọn · {cleaningSummary.data.cleaningRooms} phòng đang dọn · {cleaningSummary.data.completedTasksToday} lượt dọn hoặc kiểm tra vệ sinh hoàn tất hôm nay.
+        </p>}
       </div>
 
       {/* 5. Thanh Tìm Kiếm Số Phòng */}
-      {can('createCleaningTask') && <CreateCleaningTask />}
+      {canDispatch && <CreateCleaningTask />}
       <TaskFilterBar
         keyword={keyword}
         onKeywordChange={setKeyword}
@@ -394,32 +428,75 @@ export const HousekeepingPage: React.FC = () => {
       {/* 6. Danh Sách Nhiệm Vụ Gom Nhóm Theo Tầng */}
       {isLoading ? (
         <LoadingSpinner text="Đang tải danh sách công việc buồng phòng..." />
+      ) : isError ? (
+        <div role="alert">Không tải được công việc. <Button onClick={() => void refetch()}>Thử lại</Button></div>
       ) : (
         <TaskListByFloor
           tasks={filteredTasks}
-          isLoading={startingTask !== null || isSubmitting}
-          onStartCleaning={handleStart}
-          onCompleteCleaning={(id, roomNumber) => setActiveTask({ id, roomNumber })}
+          isLoading={isSubmitting}
+          onStartCleaning={task => openTaskDialog('start', task)}
+          onCompleteCleaning={task => openTaskDialog('complete', task)}
         />
       )}
 
-      {/* 7. Modal Kiểm Kê Minibar Có Định Mức & Hoàn Tất Dọn */}
+      {unlinkedTasks.length > 0 && !isError && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <h3 className="font-semibold text-slate-800">
+            Phiếu mất liên kết phòng ({unlinkedTasks.length})
+          </h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Các phiếu này không còn phòng để nhận việc hoặc xác nhận dọn xong.
+            {canDispatch && ' Bạn có thể hủy phiếu trong phần chi tiết.'}
+          </p>
+          <ul className="mt-2 divide-y divide-slate-100">
+            {unlinkedTasks.map(task => {
+              const id = task.taskId || task.id || '';
+              const status = task.taskStatus || task.status;
+              return (
+                <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <div>
+                    <span className="font-medium">{task.taskType ? TASK_TYPE_LABELS[task.taskType] : 'Công việc buồng phòng'}</span>
+                    {status && <span className="block text-xs text-slate-600">Trạng thái lưu trên phiếu · {TASK_STATUS_LABELS[status]}</span>}
+                  </div>
+                  <TaskDetails id={id} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {activeTask && (
         <Modal
           isOpen={true}
           onClose={() => {
-            if (!isSubmitting) setActiveTask(null);
+            if (!isSubmitting) setTaskDialog(null);
           }}
-          title={`Kiểm Kê Minibar & Hoàn Tất Phòng ${activeTask.roomNumber}`}
+          title={`${isStarting
+            ? (isClaiming ? 'Xác nhận nhận việc' : 'Xác nhận bắt đầu')
+            : activeTask.taskType === 'MINIBAR_CHECK' ? 'Kiểm minibar'
+              : activeTask.taskType === 'INSPECTION' ? 'Kết quả kiểm tra vệ sinh'
+                : 'Xác nhận dọn xong'} · Phòng ${activeTask.roomNumber}`}
           maxWidth="md"
         >
           {actionError && <p role="alert" className="text-rose-700 text-xs mb-3 font-semibold">{actionError}</p>}
-          <MinibarChecklist
-            roomNumber={activeTask.roomNumber}
+          {isStarting ? <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              {activeTask.taskType ? TASK_TYPE_LABELS[activeTask.taskType] : 'Công việc buồng phòng'}.
+              {isClaiming && ' Sau khi xác nhận, phiếu sẽ được giao cho bạn.'}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={isSubmitting} onClick={() => setTaskDialog(null)}>Quay lại</Button>
+              <Button isLoading={isSubmitting} onClick={() => void handleStart()}>
+                {isClaiming ? 'Xác nhận nhận việc và bắt đầu' : 'Xác nhận bắt đầu'}
+              </Button>
+            </div>
+          </div> : activeTask.taskType === 'MINIBAR_CHECK' ? <MinibarChecklist
             onConfirm={handleComplete}
-            onCancel={() => setActiveTask(null)}
+            onCancel={() => setTaskDialog(null)}
             isLoading={isSubmitting}
-          />
+          /> : <CompleteCleaningForm inspection={activeTask.taskType === 'INSPECTION'} busy={isSubmitting}
+            onComplete={handleComplete} onCancel={() => setTaskDialog(null)} />}
         </Modal>
       )}
     </div>

@@ -96,6 +96,44 @@ export interface VnPayCallbackResponse {
   amount?: MoneyAmount;
   bankCode?: string;
   message: string;
+  walletTopUp?: boolean;
+}
+
+export type WalletTransactionType =
+  | 'TOP_UP'
+  | 'BOOKING_PAYMENT'
+  | 'BOOKING_REFUND'
+  | 'ADJUSTMENT';
+
+export type WalletTransactionStatus = 'PENDING' | 'COMPLETED' | 'FAILED';
+
+export interface WalletTransactionResponse {
+  id: string;
+  transactionCode: string;
+  type: WalletTransactionType;
+  status: WalletTransactionStatus;
+  amount: MoneyAmount;
+  balanceBefore: MoneyAmount;
+  balanceAfter: MoneyAmount;
+  referenceCode?: string;
+  description?: string;
+  createdAt?: string;
+}
+
+export interface WalletSummaryResponse {
+  walletId?: string | null;
+  userId?: string | null;
+  guestId?: string | null;
+  balance: MoneyAmount;
+  totalTopUp: MoneyAmount;
+  totalRefunded: MoneyAmount;
+  totalSpent: MoneyAmount;
+  recentTransactions: WalletTransactionResponse[];
+}
+
+export interface WalletTopUpRequest {
+  amount: MoneyAmount;
+  bankCode?: string;
 }
 
 export interface ShiftReportTransactionItem {
@@ -118,6 +156,7 @@ export interface ShiftReportResponse {
   toTime: string;
   totalCashCollected: MoneyAmount;
   totalVnPayCollected: MoneyAmount;
+  totalWalletCollected?: MoneyAmount;
   totalRefunded: MoneyAmount;
   netCashInHand: MoneyAmount;
   transactionCount: number;
