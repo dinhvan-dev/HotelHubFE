@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore, selectCurrentUser, selectUserRoles, selectIsSessionExpired } from '../stores';
 import { cn } from '../utils/classNames';
+import { HousekeepingNotifications } from '../features/housekeeping/components/HousekeepingNotifications';
 
 export const DashboardLayout: React.FC = () => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -292,13 +293,15 @@ export const DashboardLayout: React.FC = () => {
                 <span>Xem Website Resort</span>
               </Link>
 
-              <button
+              {effectiveRoles.includes('HOUSEKEEPER') && user?.id ? (
+                <HousekeepingNotifications userId={user.id} />
+              ) : <button
                 className="relative p-2 text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
                 aria-label="Thông báo"
               >
                 <Bell className="w-5 h-5" />
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-blue-600 rounded-full" />
-              </button>
+              </button>}
 
               <div className="h-5 w-[1px] bg-slate-200 hidden sm:block" />
 

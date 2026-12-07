@@ -10,6 +10,7 @@ import {
   type PaymentTypeValue,
 } from '../constants/billingConstants';
 import { PaymentModal } from './PaymentModal';
+import type { CheckoutSettlement } from '../../booking/types/booking.types';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
 import {
@@ -29,9 +30,14 @@ interface InvoiceViewProps {
   bill: BillSummaryResponse;
   onPrint?: () => void;
   onRefresh?: () => void;
+  onOpenCheckout?: () => void;
+  checkout?: {
+    enabled: boolean;
+    collect: (settlement: CheckoutSettlement, note: string) => Promise<void>;
+  };
 }
 
-export const InvoiceView: React.FC<InvoiceViewProps> = ({ bill, onPrint, onRefresh }) => {
+export const InvoiceView: React.FC<InvoiceViewProps> = ({ bill, onPrint, onRefresh, onOpenCheckout, checkout }) => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   const customerName = bill.guestName || 'Khách lưu trú';
@@ -284,14 +290,20 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ bill, onPrint, onRefre
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          {balance > 0 && (
+          {onOpenCheckout && (
+            <Button size="sm" onClick={onOpenCheckout}>
+              <CreditCard className="w-4 h-4" /> Tất toán &amp; trả phòng
+            </Button>
+          )}
+          {!onOpenCheckout && balance > 0 && (
             <Button
               variant="primary"
               size="sm"
+              disabled={checkout !== undefined && !checkout.enabled}
               onClick={() => setIsPaymentModalOpen(true)}
               className="font-bold shadow-xs"
             >
-              <CreditCard className="w-4 h-4 mr-1.5" /> Tất toán ngay
+              <CreditCard className="w-4 h-4 mr-1.5" /> {checkout ? 'Tất toán & trả phòng' : 'Thanh toán số dư'}
             </Button>
           )}
 
@@ -307,6 +319,8 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ bill, onPrint, onRefre
         onClose={() => setIsPaymentModalOpen(false)}
         bookingCode={bill.bookingCode}
         balance={balance}
+        vnpayPaymentType={bill.bookingStatus === 'PENDING' ? 'FULL_PAYMENT' : 'SETTLEMENT'}
+        onCheckoutPayment={checkout?.collect}
         onSuccess={() => {
           setIsPaymentModalOpen(false);
           if (onRefresh) onRefresh();

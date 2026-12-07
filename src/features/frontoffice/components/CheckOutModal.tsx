@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
@@ -7,7 +7,7 @@ import { InvoiceView } from '../../billing/components/InvoiceView';
 import type { RoomResponse } from '../../property/types/room.types';
 import { billingApi } from '../../billing/services/billingApi';
 import { bookingApi } from '../../booking/services/bookingApi';
-import type { BookingDetailResponse } from '../../booking/types/booking.types';
+import type { BookingDetailResponse, CheckoutSettlement } from '../../booking/types/booking.types';
 import { housekeepingApi } from '../../housekeeping/services/housekeepingApi';
 import { TASK_STATUS_LABELS } from '../../housekeeping/constants/housekeepingConstants';
 import { getErrorMessage } from '../../../utils/errorHandler';
@@ -18,15 +18,18 @@ interface CheckOutModalProps {
   isOpen: boolean;
   onClose: () => void;
   room: RoomResponse | null;
+  initialBookingCode?: string;
   onSuccess: () => void;
 }
 
-export function CheckOutModal({ isOpen, onClose, room, onSuccess }: CheckOutModalProps) {
-  const [code, setCode] = useState(room?.currentBookingCode || '');
+export function CheckOutModal({ isOpen, onClose, room, initialBookingCode, onSuccess }: CheckOutModalProps) {
+  const [code, setCode] = useState(initialBookingCode || room?.currentBookingCode || '');
   const [booking, setBooking] = useState<BookingDetailResponse | null>(null);
   const [keysReturned, setKeysReturned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const queryClient = useQueryClient();
+  const completed = useRef(false);
   const bookingId = booking?.id || booking?.bookingId || '';
   const rooms = [...new Map((booking?.items || []).map(item => [item.roomId, item])).values()];
   const checks = useQuery({
@@ -48,7 +51,23 @@ export function CheckOutModal({ isOpen, onClose, room, onSuccess }: CheckOutModa
     queryKey: ['checkoutBill', booking?.bookingCode],
     enabled: isOpen && !!booking && readyToSettle,
     queryFn: async () => (await billingApi.getBillSummary(booking!.bookingCode)).data,
+    refetchInterval: query => query.state.data?.bookingStatus === 'CHECKED_OUT' ? false : 5000,
+    refetchOnWindowFocus: 'always',
   });
+
+  const finishCheckout = useCallback(() => {
+    if (completed.current) return;
+    completed.current = true;
+    void queryClient.invalidateQueries({ queryKey: ['housekeepingTasks'] });
+    void queryClient.invalidateQueries({ queryKey: ['cleaningSummary'] });
+    void queryClient.invalidateQueries({ queryKey: ['floorPlan'] });
+    onSuccess();
+    onClose();
+  }, [onClose, onSuccess, queryClient]);
+
+  useEffect(() => {
+    if (isOpen && bill.data?.bookingStatus === 'CHECKED_OUT') finishCheckout();
+  }, [bill.data?.bookingStatus, finishCheckout, isOpen]);
 
   async function run(action: () => Promise<void>, fallback: string) {
     if (busy) return;
@@ -64,14 +83,14 @@ export function CheckOutModal({ isOpen, onClose, room, onSuccess }: CheckOutModa
   }
 
   async function load() {
-    if (!code.trim() || !room) return;
+    if (!code.trim()) return;
     await run(async () => {
       setBooking(null);
       setKeysReturned(false);
       const response = await bookingApi.getBookingByCode(code.trim());
       if (!response.success) throw new Error(response.message);
-      if (response.data.status !== 'CHECKED_IN' || !response.data.items?.some(item => item.roomId === room.id)) {
-        throw new Error('Booking không đang lưu trú tại phòng đã chọn.');
+      if (response.data.status !== 'CHECKED_IN' || (room && !response.data.items?.some(item => item.roomId === room.id))) {
+        throw new Error(room ? 'Booking không đang lưu trú tại phòng đã chọn.' : 'Booking chưa ở trạng thái đang lưu trú.');
       }
       setBooking(response.data);
     }, 'Không tải được booking.');
@@ -94,26 +113,27 @@ export function CheckOutModal({ isOpen, onClose, room, onSuccess }: CheckOutModa
     }, 'Không ghi được kết quả minibar vào bảng kê.');
   }
 
-  async function checkout() {
-    if (!readyToSettle || !bill.data?.settled || !keysReturned) return;
-    await run(async () => {
-      const response = await frontofficeApi.checkOut(bookingId, {
-        damageSurcharge: 0,
-        note: 'Đã đối chiếu minibar, nhận lại chìa khóa và tất toán bảng kê.',
-      });
-      if (!response.success) throw new Error(response.message);
-      onSuccess();
-      onClose();
-    }, 'Không thể hoàn tất trả phòng.');
+  async function checkout(settlement?: CheckoutSettlement, note?: string) {
+    if (!readyToSettle || !keysReturned || (!settlement && !bill.data?.settled)) {
+      throw new Error('Cần xác nhận minibar, nhận lại chìa khóa và tất toán để hoàn tất trả phòng.');
+    }
+    const response = await frontofficeApi.checkOut(bookingId, {
+      damageSurcharge: 0,
+      note: note || 'Đã đối chiếu minibar, nhận lại chìa khóa và tất toán bảng kê.',
+      settlement,
+    });
+    if (!response.success || response.data.status !== 'CHECKED_OUT') {
+      throw new Error(response.message || 'Hệ thống chưa xác nhận trả phòng.');
+    }
+    finishCheckout();
   }
 
-  if (!room) return null;
   return <Modal isOpen={isOpen} onClose={() => { if (!busy) onClose(); }}
-    title={'Trả phòng · ' + room.roomNumber} maxWidth="4xl">
+    title={room ? 'Trả phòng · ' + room.roomNumber : 'Trả phòng'} maxWidth="4xl">
     <div className="space-y-5">
       <form onSubmit={event => { event.preventDefault(); void load(); }} className="flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1">
-          <Input id="checkout-booking-code" label="Mã booking đang ở phòng này" value={code}
+          <Input id="checkout-booking-code" label={room ? 'Mã booking đang ở phòng này' : 'Mã booking'} value={code}
             onChange={event => { setCode(event.target.value); setBooking(null); setKeysReturned(false); }}
             required disabled={busy} />
         </div>
@@ -129,6 +149,9 @@ export function CheckOutModal({ isOpen, onClose, room, onSuccess }: CheckOutModa
         {checks.isPending && <p className="text-sm text-slate-600">Đang tải tiến độ kiểm minibar…</p>}
         {checks.isError && <p role="alert" className="text-sm text-rose-700">
           Không tải được kết quả kiểm minibar. <button onClick={() => void checks.refetch()}>Thử lại</button>
+        </p>}
+        {checks.isSuccess && !readyToSettle && <p className="text-sm text-slate-600">
+          Xác nhận kết quả minibar của tất cả phòng để mở bảng kê tất toán và trả phòng.
         </p>}
         {checks.isSuccess && <ul className="divide-y divide-slate-100">
           {rooms.map(item => {
@@ -159,13 +182,14 @@ export function CheckOutModal({ isOpen, onClose, room, onSuccess }: CheckOutModa
       {readyToSettle && bill.isPending && <p>Đang tải bảng kê…</p>}
       {readyToSettle && bill.isError && <p role="alert">Không tải được bảng kê. <button onClick={() => void bill.refetch()}>Thử lại</button></p>}
       {readyToSettle && bill.data && <>
-        <InvoiceView bill={bill.data} onRefresh={() => void bill.refetch()} />
         <label className="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
           <input type="checkbox" checked={keysReturned} disabled={busy}
             onChange={event => setKeysReturned(event.target.checked)} />Đã kiểm tra vật dụng và nhận lại chìa khóa
         </label>
-        {!bill.data.settled && <p role="status" className="text-amber-800">Bảng kê còn công nợ. Hãy tất toán trước khi trả phòng.</p>}
-        <Button onClick={() => void checkout()} disabled={busy || !bill.data.settled || !keysReturned}>Xác nhận trả phòng</Button>
+        <InvoiceView bill={bill.data} onRefresh={() => void bill.refetch()}
+          checkout={{ enabled: !busy && keysReturned, collect: checkout }} />
+        {bill.data.settled && <Button disabled={busy || !keysReturned}
+          onClick={() => void run(() => checkout(), 'Không thể hoàn tất trả phòng.')}>Hoàn tất trả phòng</Button>}
       </>}
     </div>
   </Modal>;

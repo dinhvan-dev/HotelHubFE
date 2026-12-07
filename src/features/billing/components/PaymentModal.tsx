@@ -4,8 +4,10 @@ import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { billingApi } from '../services/billingApi';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import { getErrorMessage } from '../../../utils/errorHandler';
 import { CreditCard, QrCode, CheckCircle, AlertTriangle, Building, Wallet } from 'lucide-react';
 import type { MoneyAmount } from '../../../types/api.types';
+import type { CheckoutSettlement } from '../../booking/types/booking.types';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -13,6 +15,8 @@ interface PaymentModalProps {
   bookingCode: string;
   balance: MoneyAmount;
   onSuccess: () => void;
+  vnpayPaymentType: 'FULL_PAYMENT' | 'SETTLEMENT';
+  onCheckoutPayment?: (settlement: CheckoutSettlement, note: string) => Promise<void>;
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({
@@ -21,6 +25,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   bookingCode,
   balance,
   onSuccess,
+  vnpayPaymentType,
+  onCheckoutPayment,
 }) => {
   const [method, setMethod] = useState<'CASH' | 'WALLET' | 'VN_PAY'>('CASH');
   const [cashReceived, setCashReceived] = useState<number>(balance);
@@ -31,9 +37,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   const changeToReturn = Math.max(0, cashReceived - balance);
 
-  const handleCashSubmit = async (e: React.FormEvent) => {
+  async function collect(e: React.FormEvent, paymentMethod: CheckoutSettlement['method']) {
     e.preventDefault();
-    if (cashReceived < balance) {
+    if (isSubmitting) return;
+    if (paymentMethod === 'CASH' && cashReceived < balance) {
       setError('Số tiền khách đưa chưa đủ để tất toán số dư nợ còn lại.');
       return;
     }
@@ -41,54 +48,28 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setIsSubmitting(true);
     setError('');
     try {
+      const receiptNote = note.trim() || (paymentMethod === 'CASH'
+        ? 'Thu tiền mặt tại quầy' : 'Trừ Ví HotelHub tại quầy');
+      if (onCheckoutPayment) {
+        await onCheckoutPayment({ method: paymentMethod, amount: balance }, receiptNote);
+        return;
+      }
       const res = await billingApi.createPayment({
         bookingCode,
         amount: balance,
         paymentType: 'SETTLEMENT',
-        paymentMethod: 'CASH',
-        note: note.trim() || 'Thu tiền mặt tất toán hóa đơn tại quầy',
+        paymentMethod,
+        note: receiptNote,
       });
-
-      if (res.success) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(res.message || 'Không thể ghi nhận thanh toán. Vui lòng thử lại!');
-      }
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setError(msg || 'Lỗi hệ thống khi ghi nhận thanh toán tiền mặt.');
+      if (!res.success) throw new Error(res.message);
+      onSuccess();
+      onClose();
+    } catch (failure) {
+      setError(getErrorMessage(failure, 'Không thể ghi nhận giao dịch.'));
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleWalletSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setError('');
-    try {
-      const res = await billingApi.createPayment({
-        bookingCode,
-        amount: balance,
-        paymentType: 'SETTLEMENT',
-        paymentMethod: 'WALLET',
-        note: note.trim() || 'Trừ Ví HotelHub tất toán hóa đơn tại quầy',
-      });
-
-      if (res.success) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(res.message || 'Không thể trừ Ví HotelHub của khách.');
-      }
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setError(msg || 'Số dư Ví HotelHub của khách không đủ hoặc có lỗi xảy ra.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  }
 
   const handleGenerateVnPay = async () => {
     setIsSubmitting(true);
@@ -96,7 +77,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     try {
       const res = await billingApi.createVnPayUrl({
         bookingCode,
-        paymentType: 'FULL_PAYMENT',
+        paymentType: vnpayPaymentType,
+        checkout: onCheckoutPayment ? true : undefined,
       });
 
       if (res.success && res.data?.paymentUrl) {
@@ -115,8 +97,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      title={`Tất Toán Hóa Đơn #${bookingCode}`}
+      onClose={() => { if (!isSubmitting) onClose(); }}
+      title={`${onCheckoutPayment ? 'Tất toán và trả phòng' : 'Thanh toán số dư'} · ${bookingCode}`}
       maxWidth="md"
     >
       <div className="space-y-5">
@@ -148,9 +130,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => {
                 setMethod('CASH');
-                setVnPayUrl(null);
                 setError('');
               }}
               className={`p-3 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
@@ -165,9 +147,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => {
                 setMethod('WALLET');
-                setVnPayUrl(null);
                 setError('');
               }}
               className={`p-3 rounded-xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all ${
@@ -182,6 +164,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => {
                 setMethod('VN_PAY');
                 setError('');
@@ -201,13 +184,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
         {/* Form Tiền mặt */}
         {method === 'CASH' && (
-          <form onSubmit={handleCashSubmit} className="space-y-4">
+          <form onSubmit={event => void collect(event, 'CASH')} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Tiền khách đưa (VND)"
                 type="number"
                 min={0}
-                step={10000}
+                step={1}
                 value={cashReceived}
                 onChange={(e) => setCashReceived(Number(e.target.value))}
                 required
@@ -235,7 +218,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 Đóng
               </Button>
               <Button type="submit" variant="primary" isLoading={isSubmitting}>
-                <CheckCircle className="w-4 h-4 mr-1.5" /> Xác Nhận Thu Tiền
+                <CheckCircle className="w-4 h-4 mr-1.5" /> {onCheckoutPayment ? 'Thu tiền và trả phòng' : 'Xác nhận thu tiền'}
               </Button>
             </div>
           </form>
@@ -243,7 +226,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
         {/* Thanh toán Ví HotelHub */}
         {method === 'WALLET' && (
-          <form onSubmit={handleWalletSubmit} className="space-y-4">
+          <form onSubmit={event => void collect(event, 'WALLET')} className="space-y-4">
             <div className="p-4 rounded-2xl bg-violet-50 border border-violet-200 text-xs text-violet-900 space-y-1">
               <p className="font-bold">Khấu trừ từ Ví HotelHub của khách hàng</p>
               <p>
@@ -264,7 +247,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 Đóng
               </Button>
               <Button type="submit" variant="primary" isLoading={isSubmitting}>
-                <Wallet className="w-4 h-4 mr-1.5" /> Trừ Ví & Tất Toán
+                <Wallet className="w-4 h-4 mr-1.5" /> {onCheckoutPayment ? 'Trừ Ví và trả phòng' : 'Trừ Ví HotelHub'}
               </Button>
             </div>
           </form>
@@ -279,7 +262,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   <QrCode className="w-6 h-6" />
                 </div>
                 <p className="text-xs text-slate-600 font-medium">
-                  Liên kết thanh toán VNPAY đã sẵn sàng. Bạn có thể mở trang thanh toán hoặc cho khách quét mã.
+                  {onCheckoutPayment
+                    ? 'Hệ thống sẽ trả phòng tự động sau khi VNPAY xác nhận thanh toán thành công.'
+                    : 'Liên kết thanh toán VNPAY đã sẵn sàng.'}
                 </p>
                 <a
                   href={vnPayUrl}
@@ -292,12 +277,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </div>
             ) : (
               <div className="py-6 text-center text-slate-400 text-xs">
-                {isSubmitting ? 'Đang tạo liên kết thanh toán...' : 'Chưa có liên kết VNPAY'}
+                {isSubmitting ? 'Đang tạo liên kết thanh toán...' :
+                  <Button type="button" variant="outline" onClick={() => void handleGenerateVnPay()}>Tạo lại liên kết</Button>}
               </div>
             )}
 
             <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
                 Đóng
               </Button>
             </div>

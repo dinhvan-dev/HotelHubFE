@@ -206,6 +206,12 @@ export interface CheckInRequest {
 export interface CheckOutRequest {
   damageSurcharge?: MoneyAmount;
   note?: string;
+  settlement?: CheckoutSettlement;
+}
+
+export interface CheckoutSettlement {
+  method: 'CASH' | 'WALLET';
+  amount: MoneyAmount;
 }
 
 export interface BookingCancelRequest {

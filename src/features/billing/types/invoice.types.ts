@@ -52,7 +52,8 @@ export interface BillSummaryResponse {
 
 export interface VnPayPaymentUrlRequest {
   bookingCode: string;
-  paymentType: 'DEPOSIT' | 'FULL_PAYMENT';
+  paymentType: 'DEPOSIT' | 'FULL_PAYMENT' | 'SETTLEMENT';
+  checkout?: boolean;
   bankCode?: string;
 }
 

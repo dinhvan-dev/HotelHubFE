@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { billingApi } from '../features/billing/services/billingApi';
 import { InvoiceView } from '../features/billing/components/InvoiceView';
+import { CheckOutModal } from '../features/frontoffice/components/CheckOutModal';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { useDocumentTitle } from '../hooks';
@@ -14,7 +15,7 @@ import type { BillSummaryResponse } from '../features/billing/types/invoice.type
 import { ShiftReportModal } from '../features/billing/components/ShiftReportModal';
 
 export const BillingPage: React.FC = () => {
-  const { isAccountant } = usePermission();
+  const { isAccountant, canCheckOut } = usePermission();
   const pageTitle = isAccountant ? 'Thanh toán & đối soát' : 'Thu ngân & bảng kê';
   useDocumentTitle(pageTitle);
 
@@ -24,6 +25,7 @@ export const BillingPage: React.FC = () => {
   const [bookingCode, setBookingCode] = useState(initialCode);
   const [prevInitialCode, setPrevInitialCode] = useState(initialCode);
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
+  const [checkoutCode, setCheckoutCode] = useState<string | null>(null);
 
   if (prevInitialCode !== initialCode) {
     setPrevInitialCode(initialCode);
@@ -126,7 +128,12 @@ export const BillingPage: React.FC = () => {
       {isLoading && <p role="status" className="rounded-xl bg-blue-50 p-4 text-blue-800">Đang tải bảng kê…</p>}
       {/* 4. Hiển thị Hóa Đơn Chi Tiết */}
       {bill && !isLoading ? (
-        <div className="space-y-6"><PaymentHistory key={bill.bookingCode} bill={bill} /><InvoiceView bill={bill} onRefresh={() => void billQuery.refetch()} /></div>
+        <div className="space-y-6">
+          <PaymentHistory key={bill.bookingCode} bill={bill} />
+          <InvoiceView bill={bill} onRefresh={() => void billQuery.refetch()}
+            onOpenCheckout={canCheckOut && bill.bookingStatus === 'CHECKED_IN'
+              ? () => setCheckoutCode(bill.bookingCode) : undefined} />
+        </div>
       ) : (
         !isLoading &&
         !error && (
@@ -139,6 +146,9 @@ export const BillingPage: React.FC = () => {
           </div>
         )
       )}
+
+      {checkoutCode && <CheckOutModal isOpen room={null} initialBookingCode={checkoutCode}
+        onClose={() => setCheckoutCode(null)} onSuccess={() => void billQuery.refetch()} />}
 
       {/* 5. Modal Báo cáo Ca Thu Ngân */}
       <ShiftReportModal

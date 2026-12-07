@@ -59,7 +59,7 @@ export function PaymentResult() {
                 {verified
                   ? isWalletTopUp
                     ? 'Nạp tiền vào Ví HotelHub thành công! Số dư Ví của bạn đã được cập nhật.'
-                    : 'Hệ thống đã xác minh giao dịch thanh toán thành công.'
+                    : query.data?.message || 'Hệ thống đã xác minh giao dịch thanh toán thành công.'
                   : query.data?.message || 'Giao dịch chưa được xác nhận thành công.'}
               </p>
               <dl>

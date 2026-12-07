@@ -3,6 +3,7 @@ import { CreateCleaningTask } from '../features/housekeeping/components/CreateCl
 import { usePermission } from '../hooks/usePermission';
 import { useQuery } from '@tanstack/react-query';
 import { housekeepingApi } from '../features/housekeeping/services/housekeepingApi';
+import { getPendingCheckoutTasks, useHousekeepingTasks } from '../features/housekeeping/hooks/useHousekeepingTasks';
 import { TaskListByFloor } from '../features/housekeeping/components/TaskListByFloor';
 import { TaskDetails } from '../features/housekeeping/components/TaskDetails';
 import { MinibarChecklist } from '../features/housekeeping/components/MinibarChecklist';
@@ -45,6 +46,7 @@ export const HousekeepingPage: React.FC = () => {
   const isStarting = taskDialog?.action === 'start';
   const isClaiming = isHousekeeper && !activeTask?.assignedStaffId;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [actionError, setActionError] = useState('');
   const [showMetricsMobile, setShowMetricsMobile] = useState(false);
@@ -61,18 +63,10 @@ export const HousekeepingPage: React.FC = () => {
     isLoading,
     isError,
     refetch,
-    isRefetching,
-  } = useQuery({
-    queryKey: ['housekeepingTasks'],
-    queryFn: async () => {
-      const result = await housekeepingApi.getTasks();
-      if (!result.success) throw new Error(result.message);
-      return result;
-    },
-    refetchInterval: 15000,
-  });
+  } = useHousekeepingTasks(user?.id, !isHousekeeper);
 
   const rawTasks = useMemo(() => tasksRes?.data || [], [tasksRes?.data]);
+  const pendingCheckouts = isHousekeeper ? getPendingCheckoutTasks(rawTasks, user?.id) : [];
   const roomTasks = useMemo(() => rawTasks.filter(task => !!task.roomNumber), [rawTasks]);
   const unlinkedTasks = rawTasks.filter(task => !task.roomNumber &&
     (!onlyMine || (!!user?.id && task.assignedStaffId === user.id)));
@@ -145,6 +139,27 @@ export const HousekeepingPage: React.FC = () => {
     setTaskDialog({ action, task });
     setActionError('');
     setSuccessMsg('');
+  }
+
+  function showWaitingRooms() {
+    setKeyword('');
+    setSelectedFloor('ALL');
+    setSelectedStatus('PENDING');
+    setSelectedPriority('ALL');
+    setOnlyMine(false);
+  }
+
+  async function refreshDashboard() {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        refetch({ cancelRefetch: false }),
+        cleaningSummary.refetch({ cancelRefetch: false }),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
   }
 
   const handleStart = async () => {
@@ -229,11 +244,12 @@ export const HousekeepingPage: React.FC = () => {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => refetch()}
-              isLoading={isRefetching}
+              onClick={() => void refreshDashboard()}
+              disabled={isRefreshing}
+              aria-busy={isRefreshing}
+              leftIcon={<RefreshCw aria-hidden="true" className={`size-3.5${isRefreshing ? ' motion-safe:animate-spin' : ''}`} />}
               className="bg-white text-blue-900 hover:bg-blue-50 border-0 font-bold shadow-sm active:scale-95 transition-all text-xs h-10 px-4"
             >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isRefetching ? 'animate-spin' : ''}`} />
               Làm mới
             </Button>
           </div>
@@ -242,6 +258,16 @@ export const HousekeepingPage: React.FC = () => {
         {/* Decorative backdrop shapes */}
         <div className="absolute -right-8 -bottom-10 w-44 h-44 rounded-full bg-white/5 pointer-events-none blur-xl" />
       </div>
+
+      {pendingCheckouts.length > 0 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+          <div className="min-w-0">
+            <h2 className="font-semibold">{pendingCheckouts.length} phòng trả chờ dọn</h2>
+            <p className="text-sm">Phòng {pendingCheckouts.map(task => task.roomNumber).join(', ')}</p>
+          </div>
+          <Button size="sm" variant="secondary" onClick={showWaitingRooms}>Xem việc chờ dọn</Button>
+        </section>
+      )}
 
       {/* Thông báo lỗi thao tác nếu có */}
       {actionError && !taskDialog && (
@@ -428,18 +454,21 @@ export const HousekeepingPage: React.FC = () => {
       {/* 6. Danh Sách Nhiệm Vụ Gom Nhóm Theo Tầng */}
       {isLoading ? (
         <LoadingSpinner text="Đang tải danh sách công việc buồng phòng..." />
-      ) : isError ? (
-        <div role="alert">Không tải được công việc. <Button onClick={() => void refetch()}>Thử lại</Button></div>
+      ) : isError && !tasksRes ? (
+        <div role="alert">Không tải được công việc. <Button disabled={isRefreshing} onClick={() => void refreshDashboard()}>Thử lại</Button></div>
       ) : (
-        <TaskListByFloor
-          tasks={filteredTasks}
-          isLoading={isSubmitting}
-          onStartCleaning={task => openTaskDialog('start', task)}
-          onCompleteCleaning={task => openTaskDialog('complete', task)}
-        />
+        <>
+          {isError && <p role="status" className="text-sm text-amber-800">Chưa cập nhật được công việc. Đang hiển thị dữ liệu lần tải gần nhất.</p>}
+          <TaskListByFloor
+            tasks={filteredTasks}
+            isLoading={isSubmitting}
+            onStartCleaning={task => openTaskDialog('start', task)}
+            onCompleteCleaning={task => openTaskDialog('complete', task)}
+          />
+        </>
       )}
 
-      {unlinkedTasks.length > 0 && !isError && (
+      {unlinkedTasks.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4">
           <h3 className="font-semibold text-slate-800">
             Phiếu mất liên kết phòng ({unlinkedTasks.length})

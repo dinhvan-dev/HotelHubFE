@@ -301,8 +301,7 @@ export const FrontOfficePage: React.FC = () => {
           onClose={() => setModalType(null)}
           room={activeRoom}
           onSuccess={() => {
-            showToast(`Đã hoàn tất trả phòng ${activeRoom?.roomNumber} và tất toán hóa đơn!`);
-            refetch();
+            showToast('Đã hoàn tất trả phòng. Phiếu dọn đã chuyển đến Buồng phòng.');
             void queryClient.invalidateQueries({ queryKey: ['arrivals'] });
             void queryClient.invalidateQueries({ queryKey: ['adminBookings'] });
           }}

@@ -1,4 +1,5 @@
 import type { RoomResponse } from '../../property/types/room.types';
+import type { CheckOutRequest } from '../../booking/types/booking.types';
 import type { ChargeTypeValue } from '../../billing/constants/billingConstants';
 import type { MoneyAmount, ISODateString } from '../../../types/api.types';
 
@@ -38,11 +39,7 @@ export interface WalkInCheckInPayload {
 /**
  * Payload khớp 100% với Spring Boot CheckOutRequest.java
  */
-export interface CheckOutPayload {
-  damageSurcharge?: MoneyAmount;
-  note?: string;
-  paymentMethod?: 'CASH' | 'VN_PAY';
-}
+export type CheckOutPayload = CheckOutRequest;
 
 /**
  * Payload phụ thu khớp 100% với Spring Boot ChargeRequest.java
