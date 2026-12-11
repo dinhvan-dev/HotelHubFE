@@ -119,7 +119,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
               <span className="text-slate-400 text-xs block">Ngày nhận phòng (Check-in):</span>
               <span className="text-slate-800 font-medium flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                {formatDate(booking.checkInDate)} (Từ 14:00)
+                {formatDate(booking.checkInDate)} {booking.expectedCheckInTime ? `(Dự kiến ${booking.expectedCheckInTime})` : '(Từ 14:00)'}
               </span>
             </div>
 
@@ -127,7 +127,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
               <span className="text-slate-400 text-xs block">Ngày trả phòng (Check-out):</span>
               <span className="text-slate-800 font-medium flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                {formatDate(booking.checkOutDate)} (Trước 12:00)
+                {formatDate(booking.checkOutDate)} {booking.expectedCheckOutTime ? `(Dự kiến ${booking.expectedCheckOutTime})` : '(Trước 12:00)'}
               </span>
             </div>
           </div>

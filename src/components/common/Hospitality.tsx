@@ -5,13 +5,15 @@ import { resortImages } from '../../constants/hospitality';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { RoomTypeResponse } from '../../features/property/types/room.types';
+import type { RoomCategoryCard } from '../../features/property/roomCategoryCards';
+import { isWholeUnit, lodgingKindLabel } from '../../features/property/constants/lodging';
 
-export function ResortHeroImage({ hotel = false }: { hotel?: boolean }) {
+export function ResortHeroImage({ overview = false }: { overview?: boolean }) {
   return (
     <img
       className="resort-hero__image"
-      src={hotel ? resortImages.hotel : resortImages.hero}
-      srcSet={hotel ? undefined : `${resortImages.heroSmall} 800w, ${resortImages.hero} 1920w`}
+      src={overview ? resortImages.overview : resortImages.hero}
+      srcSet={overview ? undefined : `${resortImages.heroSmall} 800w, ${resortImages.hero} 1920w`}
       sizes="100vw"
       fetchPriority="high"
       alt=""
@@ -33,12 +35,14 @@ export function RoomPhoto({ src, alt }: { src?: string; alt: string }) {
 export function EditorialRoomCard({ room }: { room: RoomTypeResponse }) {
   const id = room.id ?? room.roomTypeId;
   const detailId = id || room.code;
+  const wholeUnit = isWholeUnit(room.lodgingKind);
+  const bookingLabel = wholeUnit ? 'Đặt nguyên căn' : 'Đặt phòng';
   return (
     <article className="editorial-room">
       <RoomPhoto src={room.coverImageUrl || room.imageUrl} alt={room.name} />
       <div className="editorial-room__content">
         <div>
-          {Number.isFinite(room.basePrice) && <p>{formatCurrency(room.basePrice)}</p>}
+          {Number.isFinite(room.basePrice) && <p>{formatCurrency(room.basePrice)}{wholeUnit ? ' / căn / đêm' : ''}</p>}
           <h3 title={room.name}>
             {detailId ? (
               <Link to={`/rooms/${encodeURIComponent(detailId)}`} className="hover:underline underline-offset-4">
@@ -48,8 +52,38 @@ export function EditorialRoomCard({ room }: { room: RoomTypeResponse }) {
               room.name
             )}
           </h3>
+          {wholeUnit && <p>{lodgingKindLabel(room.lodgingKind)} · {room.bedroomCount ?? 1} phòng ngủ</p>}
         </div>
-        {id && <Link className="ds-button ds-button--primary" to={`/booking?roomTypeId=${encodeURIComponent(id)}`} aria-label={`Đặt phòng ${room.name}`}>Đặt phòng</Link>}
+        {id && <Link className="ds-button ds-button--primary" to={`/booking?roomTypeId=${encodeURIComponent(id)}&lodgingKind=${room.lodgingKind ?? 'ROOM'}`} aria-label={`${bookingLabel} ${room.name}`}>{bookingLabel}</Link>}
+      </div>
+    </article>
+  );
+}
+
+export function EditorialRoomCategoryCard({ category, view, adults, maxPrice, keyword }: {
+  category: RoomCategoryCard;
+  view?: string;
+  adults?: string;
+  maxPrice?: string;
+  keyword?: string;
+}) {
+  const query = new URLSearchParams({ lodgingKind: 'ROOM', roomCategoryId: category.id });
+  if (view) query.set('viewType', view);
+  if (adults) query.set('adults', adults);
+  if (maxPrice) query.set('maxPrice', maxPrice);
+  if (keyword) query.set('keyword', keyword);
+
+  return (
+    <article className="editorial-room">
+      <RoomPhoto src={category.image} alt={`Phòng hạng ${category.name}`} />
+      <div className="editorial-room__content">
+        <div>
+          {Number.isFinite(category.startingPrice) && <p>Từ {formatCurrency(category.startingPrice)} / đêm</p>}
+          <h3>{category.name}</h3>
+        </div>
+        <Link className="ds-button ds-button--primary" to={`/booking?${query}`} aria-label={`Chọn hạng ${category.name}`}>
+          Chọn hạng
+        </Link>
       </div>
     </article>
   );

@@ -2,12 +2,15 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { TaskDetails } from './TaskDetails';
 import type { HousekeepingTaskResponse } from '../types/housekeeping.types';
 import { UpdateStatusBtn } from './UpdateStatusBtn';
-import { Sparkles, Clock, User, Flame, AlertTriangle } from 'lucide-react';
+import { Sparkles, Clock, User, Flame, AlertTriangle, MapPin } from 'lucide-react';
 import { formatDate } from '../../../utils/formatDate';
 import { usePermission } from '../../../hooks/usePermission';
 import { TASK_TYPE_LABELS } from '../constants/housekeepingConstants';
+import { groupByResortZone } from '../../property/resortZoneGroups';
+import { lodgingKindLabel } from '../../property/constants/lodging';
+import { formatRoomFloor } from '../../../constants/roomView';
 
-interface TaskListByFloorProps {
+interface TaskListByZoneProps {
   tasks: HousekeepingTaskResponse[];
   onStartCleaning: (task: HousekeepingTaskResponse) => void;
   onCompleteCleaning: (task: HousekeepingTaskResponse) => void;
@@ -21,46 +24,25 @@ const PRIORITY_ORDER: Record<string, number> = {
   LOW: 4,
 };
 
-export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
+export const TaskListByZone: React.FC<TaskListByZoneProps> = ({
   tasks,
   onStartCleaning,
   onCompleteCleaning,
   isLoading,
 }) => {
-  const { user, isManager, isHousekeeper, canCleanRooms } = usePermission();
-  // 1. Nhóm công việc theo từng tầng O(N) và sắp xếp ưu tiên bên trong
+  const { user, canCleanRooms } = usePermission();
   const groupedTasks = useMemo(() => {
-    const map: Record<string, HousekeepingTaskResponse[]> = {};
-
-    tasks.forEach((task) => {
-      const floor = task.floor == null ? '' : String(task.floor);
-      if (!map[floor]) map[floor] = [];
-      map[floor].push(task);
-    });
-
-    // Sắp xếp các task trong từng tầng: URGENT lên đầu, sau đó đến IN_PROGRESS
-    Object.keys(map).forEach((floorKey) => {
-      map[floorKey].sort((a, b) => {
-        const priorityA = PRIORITY_ORDER[a.taskPriority || 'NORMAL'] || 3;
-        const priorityB = PRIORITY_ORDER[b.taskPriority || 'NORMAL'] || 3;
-        if (priorityA !== priorityB) return priorityA - priorityB;
-
-        // Ưu tiên task IN_PROGRESS trước PENDING
-        const statusScore = (s?: string) => (s === 'IN_PROGRESS' ? 1 : s === 'PENDING' ? 2 : 3);
-        return statusScore(a.taskStatus || a.status) - statusScore(b.taskStatus || b.status);
+    const groups = groupByResortZone(tasks);
+    const statusScore = (status?: string) => (status === 'IN_PROGRESS' ? 1 : status === 'PENDING' ? 2 : 3);
+    for (const { entries } of groups) {
+      entries.sort((a, b) => {
+        const priority = (PRIORITY_ORDER[a.taskPriority || 'NORMAL'] ?? 3)
+          - (PRIORITY_ORDER[b.taskPriority || 'NORMAL'] ?? 3);
+        return priority || statusScore(a.taskStatus || a.status) - statusScore(b.taskStatus || b.status);
       });
-    });
-
-    return map;
+    }
+    return groups;
   }, [tasks]);
-
-  const sortedFloors = useMemo(() => {
-    return Object.keys(groupedTasks).sort((a, b) => {
-      if (!a) return 1;
-      if (!b) return -1;
-      return Number(a) - Number(b);
-    });
-  }, [groupedTasks]);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -91,60 +73,58 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
 
   return (
     <div className="space-y-6">
-      {sortedFloors.map((floor) => {
-        const floorTasks = groupedTasks[floor] || [];
-        const floorPending = floorTasks.filter((t) => (t.taskStatus || t.status) === 'PENDING').length;
-        const floorInProgress = floorTasks.filter((t) => (t.taskStatus || t.status) === 'IN_PROGRESS').length;
-        const floorCompleted = floorTasks.filter((t) => (t.taskStatus || t.status) === 'COMPLETED').length;
+      {groupedTasks.map(({ zoneId, zoneName, entries }) => {
+        const pending = entries.filter((t) => (t.taskStatus || t.status) === 'PENDING').length;
+        const inProgress = entries.filter((t) => (t.taskStatus || t.status) === 'IN_PROGRESS').length;
+        const completed = entries.filter((t) => (t.taskStatus || t.status) === 'COMPLETED').length;
 
         return (
-          <div
-            key={floor}
-            id={`floor-section-${floor}`}
+          <section
+            key={zoneId}
+            aria-label={zoneName}
             className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden animate-fadeIn"
           >
-            {/* Header Tầng với bộ đếm */}
             <div className="p-4 sm:p-5 bg-slate-50/90 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
+                <MapPin className="size-5 text-blue-600" aria-hidden="true" />
                 <div>
                   <h3 className="font-black text-slate-900 text-base sm:text-lg">
-                    {floor ? `Tầng ${floor}` : 'Chưa xác định tầng'}
+                    {zoneName}
                   </h3>
                   <span className="text-xs text-slate-500 font-medium">
-                    {floorTasks.length} công việc
+                    {entries.length} công việc
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                {floorPending > 0 && (
+                {pending > 0 && (
                   <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    Chờ dọn: {floorPending}
+                    Chờ làm {pending}
                   </span>
                 )}
-                {floorInProgress > 0 && (
+                {inProgress > 0 && (
                   <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                    Đang dọn: {floorInProgress}
+                    Đang làm {inProgress}
                   </span>
                 )}
-                {floorCompleted > 0 && (
+                {completed > 0 && (
                   <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Đã xong: {floorCompleted}
+                    Đã xong {completed}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Danh sách nhiệm vụ trong tầng */}
             <div className="divide-y divide-slate-100 p-3 sm:p-4 space-y-2">
-              {floorTasks.map((task) => {
+              {entries.map((task) => {
                 const id = task.taskId || task.id || '';
                 const status = task.taskStatus || task.status || 'PENDING';
                 const staffName = task.assignedStaffName || task.assignedToName;
                 const active = status === 'PENDING' || status === 'IN_PROGRESS';
                 const isUrgent = active && task.taskPriority === 'URGENT';
                 const isHigh = active && task.taskPriority === 'HIGH';
-                const assignedToSomeoneElse = task.assignedStaffId && task.assignedStaffId !== user?.id && !isManager;
+                const assignedToSomeoneElse = task.assignedStaffId && task.assignedStaffId !== user?.id;
                 const readOnlyReason = !id || !task.roomNumber ? 'Thiếu thông tin công việc'
                   : !canCleanRooms ? 'Chỉ theo dõi'
                     : assignedToSomeoneElse ? 'Đã giao cho nhân viên khác' : undefined;
@@ -189,8 +169,11 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-black text-slate-900 text-base">
-                            {task.roomNumber ? `Phòng ${task.roomNumber}` : 'Phòng không còn trong danh mục'}
+                            {task.roomNumber ? `${lodgingKindLabel(task.lodgingKind)} ${task.roomNumber}` : 'Phòng không còn trong danh mục'}
                           </h4>
+                          {task.floor != null && (
+                            <span className="text-xs font-semibold text-slate-600">{formatRoomFloor(task.floor)}</span>
+                          )}
 
                           {task.roomTypeName && (
                             <span className="text-xs text-slate-600 font-semibold bg-slate-100 px-2 py-0.5 rounded-md">
@@ -268,7 +251,7 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                       <UpdateStatusBtn
                         currentStatus={status}
                         taskType={task.taskType}
-                        canClaim={isHousekeeper && !task.assignedStaffId}
+                        canClaim={canCleanRooms && !task.assignedStaffId}
                         readOnlyReason={readOnlyReason}
                         onStart={() => onStartCleaning(task)}
                         onComplete={() => onCompleteCleaning(task)}
@@ -280,7 +263,7 @@ export const TaskListByFloor: React.FC<TaskListByFloorProps> = ({
                 );
               })}
             </div>
-          </div>
+          </section>
         );
       })}
     </div>

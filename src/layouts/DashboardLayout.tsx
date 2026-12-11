@@ -61,7 +61,7 @@ export const DashboardLayout: React.FC = () => {
     if (path === '/dashboard/admin') return 'Quản trị hệ thống';
     if (path === '/dashboard/property') return 'Phòng & hạng phòng';
     if (path === '/dashboard/staff') return 'Đội ngũ vận hành';
-    if (path === '/dashboard/management') return 'Điều hành khách sạn';
+    if (path === '/dashboard/management') return 'Điều hành resort';
     if (path.startsWith('/dashboard/frontoffice')) {
       return 'Bàn Làm Việc Lễ Tân — Sơ Đồ Phòng (Room Rack)';
     }
@@ -96,7 +96,7 @@ export const DashboardLayout: React.FC = () => {
       case 'ADMIN':
         return 'Quản trị viên';
       case 'MANAGER':
-        return 'Quản lý khách sạn';
+        return 'Quản lý resort';
       case 'RECEPTIONIST':
         return 'Nhân viên Lễ tân';
       case 'HOUSEKEEPER':
@@ -208,7 +208,7 @@ export const DashboardLayout: React.FC = () => {
             </div>
             <div>
               <p className="font-[var(--font-heading)] font-medium text-xl leading-none text-white">HotelHub</p>
-              <span className="text-xs text-slate-300">Vận hành khách sạn</span>
+              <span className="text-xs text-slate-300">Vận hành resort</span>
             </div>
           </div>
 

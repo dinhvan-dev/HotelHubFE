@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BedDouble, Building2, CreditCard, Wallet } from 'lucide-react';
 import { ResortHeroImage } from '../components/common/Hospitality';
 import { Button } from '../components/ui/Button';
@@ -13,12 +13,14 @@ import { CheckoutStepper } from '../features/booking/components/CheckoutStepper'
 import { QuantityStepper } from '../features/booking/components/QuantityStepper';
 import { readPendingBooking, savePendingBooking } from '../features/booking/pendingBooking';
 import { RoomSearchFilter, type RoomSearchCriteriaPayload } from '../features/booking/components/RoomSearchFilter';
+import { isWholeUnit, lodgingKindLabel, parseLodgingFilter, type LodgingFilter } from '../features/property/constants/lodging';
 import { RoomTypeCard } from '../features/booking/components/RoomTypeCard';
-import { bookingRequestItems, expandSelectedRooms, fitsGuests, makeSelectedRoom, reviewSelection, type GuestCount, type SelectedRoom } from '../features/booking/roomSelection';
+import { RoomCategoryPicker } from '../features/booking/components/RoomCategoryPicker';
+import { bookingRequestItems, expandSelectedRooms, filterBookableRooms, fitsGuests, groupBookableRoomCodes, makeSelectedRoom, matchesBedFilter, parseBedFilter, parseGuestCount, reviewSelection, MAX_ADULTS_PER_UNIT, MAX_CHILDREN_PER_UNIT, type BedFilter, type GuestCount, type SelectedRoom } from '../features/booking/roomSelection';
 import { bookingApi } from '../features/booking/services/bookingApi';
-import { nextStayDay, validStay } from '../features/booking/stayDates';
+import { nextStayDay, STANDARD_CHECK_IN_TIME, STANDARD_CHECK_OUT_TIME, stayTime, validStay } from '../features/booking/stayDates';
 import type { AvailableRoomOption, BookingDetailResponse, RoomAvailabilityResponse } from '../features/booking/types/booking.types';
-import { formatRoomViewLabel } from '../constants/roomView';
+import { formatRoomFloor, formatRoomViewLabel } from '../constants/roomView';
 import { billingApi } from '../features/billing/services/billingApi';
 import { walletApi } from '../features/billing/services/walletApi';
 import { guestApi } from '../features/guest/services/guestApi';
@@ -32,9 +34,10 @@ import { formatCurrency } from '../utils/formatCurrency';
 import { calculateNights, formatDate, getTodayString } from '../utils/formatDate';
 import { isValidCitizenId } from '../utils/validationHelper';
 
-type Stay = { checkInDate: string; checkOutDate: string };
+type Stay = Pick<RoomSearchCriteriaPayload, 'checkInDate' | 'checkOutDate' | 'expectedCheckInTime' | 'expectedCheckOutTime'>;
 type Step = 'rooms' | 'details' | 'payment' | 'confirmation';
 type PaymentMethod = 'WALLET' | 'VNPAY' | 'HOTEL';
+const ROOM_NOT_AVAILABLE = 3004;
 
 function availabilityOptions({ checkInDate, checkOutDate }: Stay) {
   return {
@@ -45,10 +48,6 @@ function availabilityOptions({ checkInDate, checkOutDate }: Stay) {
       return response.data ?? [];
     },
   };
-}
-
-function validGuestCount(value: string | null, min: number, max: number, defaultValue: number) {
-  return value !== null && /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max ? Number(value) : defaultValue;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -62,7 +61,9 @@ export function BookingPage() {
   const isStaff = can('bookings');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const bookingPath = searchParams.size ? `/booking?${searchParams}` : '/booking';
+  const loginUrl = `/login?${new URLSearchParams({ redirect: bookingPath })}`;
   const currentDraft = useBookingStore((state) => state.currentDraft);
   const setDraft = useBookingStore((state) => state.setDraft);
   const setPreferences = useBookingStore((state) => state.setPreferences);
@@ -72,15 +73,28 @@ export function BookingPage() {
     const checkIn = searchParams.get('checkIn') ?? currentDraft?.checkInDate ?? '';
     const checkOut = searchParams.get('checkOut') ?? currentDraft?.checkOutDate ?? '';
     const today = getTodayString();
-    return validStay(checkIn, checkOut)
-      ? { checkInDate: checkIn, checkOutDate: checkOut }
-      : { checkInDate: today, checkOutDate: nextStayDay(today) };
+    const existingStay = validStay(checkIn, checkOut);
+    const useDraftTimes = existingStay && checkIn === currentDraft?.checkInDate && checkOut === currentDraft?.checkOutDate;
+    return {
+      checkInDate: existingStay ? checkIn : today,
+      checkOutDate: existingStay ? checkOut : nextStayDay(today),
+      expectedCheckInTime: stayTime(searchParams.get('checkInTime') ?? (useDraftTimes ? currentDraft?.expectedCheckInTime : undefined), STANDARD_CHECK_IN_TIME),
+      expectedCheckOutTime: stayTime(searchParams.get('checkOutTime') ?? (useDraftTimes ? currentDraft?.expectedCheckOutTime : undefined), STANDARD_CHECK_OUT_TIME),
+    };
   });
   const [searched, setSearched] = useState(true);
-  const [guests, setGuests] = useState<GuestCount>(() => ({
-    adults: validGuestCount(searchParams.get('adults'), 1, 6, currentDraft?.searchAdults ?? currentDraft?.items[0]?.adults ?? 2),
-    children: validGuestCount(searchParams.get('children'), 0, 4, currentDraft?.searchChildren ?? currentDraft?.items[0]?.children ?? 0),
-  }));
+  const [guests] = useState<GuestCount | undefined>(() => {
+    if (!searchParams.has('adults') && !searchParams.has('children')) return undefined;
+    return {
+      adults: parseGuestCount(searchParams.get('adults'), 1, MAX_ADULTS_PER_UNIT, 2),
+      children: parseGuestCount(searchParams.get('children'), 0, MAX_CHILDREN_PER_UNIT, 0),
+    };
+  });
+  const [bed, setBed] = useState<BedFilter>(() => parseBedFilter(searchParams.get('bed')));
+  const [lodgingKind, setLodgingKind] = useState<LodgingFilter>(() =>
+    parseLodgingFilter(searchParams.get('lodgingKind')
+      ?? (searchParams.has('roomTypeId') ? '' : currentDraft?.searchLodgingKind ?? ''))
+  );
   const [preferredRoom] = useState(() => searchParams.get('roomTypeId'));
   const [preferredPhysicalRoomId] = useState(() => searchParams.get('roomId'));
   const autoSelectedPreferredRef = useRef(false);
@@ -163,9 +177,27 @@ export function BookingPage() {
       categories.set(room.roomCategoryId, { id: room.roomCategoryId, name: room.roomCategoryName });
     }
   }
-  const matchingRooms = availableRooms.filter((room) => fitsGuests(room, guests));
-  const visibleRooms = matchingRooms
-    .filter((room) => !selectedCategories.length || selectedCategories.includes(room.roomCategoryId ?? ''))
+  const catalogPrice = Number(searchParams.get('maxPrice'));
+  const catalogKeyword = searchParams.get('keyword')?.trim().toLocaleLowerCase('vi');
+  const matchingRooms = filterBookableRooms(availableRooms, guests, lodgingKind)
+    .filter((room) => matchesBedFilter(room.bedConfiguration, bed))
+    .filter((room) => isWholeUnit(room.lodgingKind) ||
+      ((!catalogPrice || room.pricePerNight <= catalogPrice) &&
+        (!catalogKeyword || [room.roomTypeName, room.roomTypeCode, room.bedConfiguration]
+          .some((value) => value?.toLocaleLowerCase('vi').includes(catalogKeyword)))),
+    );
+  const { categories: roomCodeCategories, otherRooms } = groupBookableRoomCodes(matchingRooms);
+  const linkedTypeId = searchParams.get('roomTypeId');
+  const linkedRoomId = searchParams.get('roomId');
+  const linkedRoom = availableRooms.find((room) => room.roomTypeId === linkedTypeId);
+  const linkedRoomView = linkedRoom?.availableRooms?.find((room) => room.roomId === linkedRoomId)?.viewType
+    ?? linkedRoom?.viewType;
+  const chosenCategoryId = searchParams.get('roomCategoryId') ?? linkedRoom?.roomCategoryId ?? '';
+  const chosenView = searchParams.get('viewType') ?? linkedRoomView ?? '';
+  const preferredUnavailable = linkedTypeId && preferredRoom && !filterBookableRooms(availableRooms, guests, '')
+    .some((room) => room.roomTypeId === preferredRoom);
+  const visibleRooms = otherRooms
+    .filter((room) => roomCodeCategories.length > 0 || !selectedCategories.length || selectedCategories.includes(room.roomCategoryId ?? ''))
     .sort((a, b) => {
       if (preferredRoom && a.roomTypeId !== b.roomTypeId) {
         if (a.roomTypeId === preferredRoom) return -1;
@@ -187,9 +219,19 @@ export function BookingPage() {
     from: 'booking',
     checkIn: dates.checkInDate,
     checkOut: dates.checkOutDate,
-    adults: String(guests.adults),
-    children: String(guests.children),
-  }).toString();
+    checkInTime: dates.expectedCheckInTime,
+    checkOutTime: dates.expectedCheckOutTime,
+    lodgingKind,
+  });
+  if (bed) detailSearch.set('bed', bed);
+  if (guests) {
+    detailSearch.set('adults', String(guests.adults));
+    detailSearch.set('children', String(guests.children));
+  }
+  for (const key of ['roomCategoryId', 'viewType', 'maxPrice', 'keyword']) {
+    const value = searchParams.get(key);
+    if (value) detailSearch.set(key, value);
+  }
 
   // Tự động chọn sẵn đúng phòng vật lý (hoặc loại phòng) khi khách bấm đặt từ /, /rooms hoặc /rooms/:roomTypeId
   useEffect(() => {
@@ -219,6 +261,8 @@ export function BookingPage() {
                 ...item,
                 roomId: chosenPhysical.roomId,
                 roomNumber: chosenPhysical.roomNumber,
+                roomZoneName: chosenPhysical.zoneName,
+                lodgingKind: match.lodgingKind,
                 roomFloor: chosenPhysical.floor,
                 roomViewType: chosenPhysical.viewType ?? match.viewType,
                 imageUrl: chosenPhysical.coverImageUrl || item.imageUrl,
@@ -238,20 +282,19 @@ export function BookingPage() {
       setDraft({
         ...dates,
         items: nextItems,
-        searchAdults: guests.adults,
-        searchChildren: guests.children,
+        searchLodgingKind: lodgingKind,
         lockedUntil: null,
       });
       return;
     }
 
-    if (typeItems.length > 0) return;
+    if (typeItems.length > 0 || isWholeUnit(match.lodgingKind)) return;
     const firstAvailablePhysical = match.availableRooms?.find((opt) => opt.available);
+    if (match.roomCategoryId && match.roomCategoryName && firstAvailablePhysical) return;
     setDraft({
       ...dates,
       items: [...selected, makeSelectedRoom(match, guests, firstAvailablePhysical)],
-      searchAdults: guests.adults,
-      searchChildren: guests.children,
+      searchLodgingKind: lodgingKind,
       lockedUntil: null,
     });
   }, [
@@ -262,6 +305,7 @@ export function BookingPage() {
     selected,
     dates,
     guests,
+    lodgingKind,
     setDraft,
   ]);
 
@@ -271,8 +315,35 @@ export function BookingPage() {
     window.scrollTo(0, 0);
   }, [step]);
 
-  function saveRooms(items: SelectedRoom[], stay: Stay = dates, criteria: GuestCount = guests) {
-    setDraft({ ...stay, items, searchAdults: criteria.adults, searchChildren: criteria.children, lockedUntil: null });
+  function saveRooms(
+    items: SelectedRoom[],
+    stay: Stay = dates,
+    kind: LodgingFilter = lodgingKind
+  ) {
+    setDraft({ ...stay, items, searchLodgingKind: kind, lockedUntil: null });
+  }
+
+  function chooseRoomCategory(categoryId: string) {
+    const next = new URLSearchParams(window.location.search);
+    if (categoryId === (next.get('roomCategoryId') ?? chosenCategoryId)) return;
+    next.set('roomCategoryId', categoryId);
+    next.delete('viewType');
+    next.delete('roomTypeId');
+    next.delete('roomId');
+    setSearchParams(next);
+  }
+
+  function chooseRoomView(view: string) {
+    // The URL can reflect a category click before the new view options render.
+    const next = new URLSearchParams(window.location.search);
+    const categoryId = next.get('roomCategoryId') ?? chosenCategoryId;
+    if (view && !roomCodeCategories.some((category) => category.id === categoryId && category.views.has(view))) return;
+    next.set('roomCategoryId', categoryId);
+    if (view) next.set('viewType', view);
+    else next.delete('viewType');
+    next.delete('roomTypeId');
+    next.delete('roomId');
+    setSearchParams(next);
   }
 
   function changeQuantity(room: RoomAvailabilityResponse, quantity: number) {
@@ -309,7 +380,10 @@ export function BookingPage() {
     }
 
     const typeItems = selected.filter((item) => item.roomTypeId === room.roomTypeId);
-    const viewLabel = formatRoomViewLabel(physicalRoom.viewType ?? room.viewType);
+    const place = [physicalRoom.zoneName, physicalRoom.floor != null ? formatRoomFloor(physicalRoom.floor) : undefined,
+      formatRoomViewLabel(physicalRoom.viewType ?? room.viewType)].filter(Boolean);
+    const unitName = `${lodgingKindLabel(room.lodgingKind)} ${physicalRoom.roomNumber}`;
+    const unitNotice = place.length ? `${unitName} · ${place.join(' · ')}` : unitName;
 
     // Nếu đã có slot chưa gắn số phòng cùng loại -> gán số phòng này vào slot đó
     const unassigned = typeItems.find((item) => !item.roomId);
@@ -321,6 +395,8 @@ export function BookingPage() {
                 ...item,
                 roomId: physicalRoom.roomId,
                 roomNumber: physicalRoom.roomNumber,
+                roomZoneName: physicalRoom.zoneName,
+                lodgingKind: room.lodgingKind,
                 roomFloor: physicalRoom.floor,
                 roomViewType: physicalRoom.viewType ?? room.viewType,
                 imageUrl: physicalRoom.coverImageUrl || item.imageUrl,
@@ -328,11 +404,7 @@ export function BookingPage() {
             : item
         )
       );
-      setNotice(
-        `Đã chọn Phòng ${physicalRoom.roomNumber} (${room.roomTypeName} · Tầng ${physicalRoom.floor}${
-          viewLabel ? ` · ${viewLabel}` : ''
-        }).`
-      );
+      setNotice(`Đã chọn ${unitNotice}.`);
       return;
     }
 
@@ -345,66 +417,68 @@ export function BookingPage() {
             : item
         )
       );
-      setNotice(
-        `Đã đổi sang Phòng ${physicalRoom.roomNumber} (${room.roomTypeName} · Tầng ${physicalRoom.floor}${
-          viewLabel ? ` · ${viewLabel}` : ''
-        }).`
-      );
+      setNotice(`Đã đổi sang ${unitNotice}.`);
       return;
     }
 
     if (typeItems.length >= room.availableCount) {
       setNotice(
-        `${room.roomTypeName} hiện chỉ còn tối đa ${room.availableCount} phòng trống. Hãy bỏ chọn một số phòng trước khi chọn phòng khác.`
+        `${room.roomTypeName} còn ${room.availableCount} ${isWholeUnit(room.lodgingKind) ? 'căn' : 'phòng'} trống. Hãy bỏ một lựa chọn trước khi chọn mã khác.`
       );
       return;
     }
 
     saveRooms([...selected, makeSelectedRoom(room, guests, physicalRoom)]);
-    setNotice(
-      `Đã chọn Phòng ${physicalRoom.roomNumber} (${room.roomTypeName} · Tầng ${physicalRoom.floor}${
-        viewLabel ? ` · ${viewLabel}` : ''
-      }).`
-    );
+    setNotice(`Đã chọn ${unitNotice}.`);
   }
 
   const preferredRoomUnavailableNotice =
-    preferredPhysicalRoomId && availability.isSuccess
+    linkedRoomId && preferredPhysicalRoomId && availability.isSuccess
       ? (() => {
           if (selected.some((item) => item.roomId === preferredPhysicalRoomId)) return '';
           const opt = availableRooms
             .flatMap((r) => r.availableRooms ?? [])
             .find((r) => r.roomId === preferredPhysicalRoomId);
           if (opt && !opt.available) {
-            return `Phòng ${opt.roomNumber} hiện đã có khách đặt trong khoảng ngày ${formatDate(dates.checkInDate)} – ${formatDate(dates.checkOutDate)}. Vui lòng chọn số phòng trống khác bên dưới.`;
+            return `Mã ${opt.roomNumber} không còn trống từ ${formatDate(dates.checkInDate)} đến ${formatDate(dates.checkOutDate)}. Vui lòng chọn mã khác.`;
           }
           return '';
         })()
       : '';
 
-  async function search(criteria: RoomSearchCriteriaPayload) {
+  async function search({ bed: nextBed, lodgingKind: nextKind, ...newDates }: RoomSearchCriteriaPayload) {
     if (inFlight.current) return;
-    const newDates = { checkInDate: criteria.checkInDate, checkOutDate: criteria.checkOutDate };
-    const newGuests = { adults: criteria.adults ?? 2, children: criteria.children ?? 0 };
+    const applySearch = () => {
+      setDates(newDates);
+      setBed(nextBed);
+      setLodgingKind(nextKind);
+      setSearched(true);
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('checkIn', newDates.checkInDate);
+        next.set('checkOut', newDates.checkOutDate);
+        next.set('checkInTime', newDates.expectedCheckInTime);
+        next.set('checkOutTime', newDates.expectedCheckOutTime);
+        if (nextBed) next.set('bed', nextBed);
+        else next.delete('bed');
+        next.set('lodgingKind', nextKind);
+        return next;
+      }, { replace: true });
+    };
     setPendingSearch(null);
     setError('');
     setNotice('');
     if (!selected.length) {
-      setGuests(newGuests);
-      setDates(newDates);
-      setSearched(true);
+      applySearch();
       if (searched && newDates.checkInDate === dates.checkInDate && newDates.checkOutDate === dates.checkOutDate) await availability.refetch();
       return;
     }
 
     await run(async () => {
       const result = await queryClient.fetchQuery(availabilityOptions(newDates));
-      const guestsChanged = newGuests.adults !== guests.adults || newGuests.children !== guests.children;
-      const review = reviewSelection(guestsChanged ? selected.map((room) => ({ ...room, ...newGuests })) : selected, result);
-      saveRooms(review.rooms, newDates, newGuests);
-      setGuests(newGuests);
-      setDates(newDates);
-      setSearched(true);
+      const review = reviewSelection(selected, result);
+      saveRooms(review.rooms, newDates, nextKind);
+      applySearch();
       if (review.removed || review.priceChanged) {
         setNotice('Giỏ phòng đã được cập nhật theo tình trạng phòng và giá mới. Vui lòng kiểm tra lại trước khi tiếp tục.');
       }
@@ -412,8 +486,7 @@ export function BookingPage() {
   }
 
   function submitSearch(criteria: RoomSearchCriteriaPayload) {
-    const changed = dates.checkInDate !== criteria.checkInDate || dates.checkOutDate !== criteria.checkOutDate
-      || guests.adults !== criteria.adults || guests.children !== criteria.children;
+    const changed = dates.checkInDate !== criteria.checkInDate || dates.checkOutDate !== criteria.checkOutDate;
     if (selected.length && changed) { setPendingSearch(criteria); return; }
     void search(criteria);
   }
@@ -426,6 +499,12 @@ export function BookingPage() {
     try {
       await task();
     } catch (failure) {
+      if ((failure as { response?: { data?: { code?: number } } })?.response?.data?.code === ROOM_NOT_AVAILABLE) {
+        setStep('rooms');
+        const refreshed = await availability.refetch();
+        if (refreshed.isSuccess) saveRooms(reviewSelection(selected, refreshed.data).rooms);
+        requestAnimationFrame(() => document.getElementById('room-selection-heading')?.focus());
+      }
       setError(errorMessage(failure, 'Chưa thể hoàn tất thao tác. Vui lòng thử lại.'));
     } finally {
       inFlight.current = false;
@@ -453,7 +532,7 @@ export function BookingPage() {
     void run(async () => {
       if (!await checkSelection()) return;
       if (!isAuthenticated) {
-        navigate('/login?redirect=/booking');
+        navigate(loginUrl);
         return;
       }
       setStep('details');
@@ -473,7 +552,7 @@ export function BookingPage() {
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await run(async () => {
-      if (!isAuthenticated) { navigate('/login?redirect=/booking'); return; }
+      if (!isAuthenticated) { navigate(loginUrl); return; }
       if (createdBooking || !await checkSelection()) return;
       const effectivePreferences = allRoomsPreAssigned
         ? {
@@ -569,21 +648,28 @@ export function BookingPage() {
     if (next === 'rooms') requestAnimationFrame(() => document.getElementById('room-selection-heading')?.focus());
   }
 
+  if (!isAuthenticated && (step !== 'rooms' || resumeId)) {
+    return <Navigate to={loginUrl} replace />;
+  }
+
   return (
     <div className="booking-page">
       {step === 'rooms' && !resumeId ? (
         <>
-          <div className="booking-hero"><ResortHeroImage hotel /></div>
+          <div className="booking-hero"><ResortHeroImage overview /></div>
           <div className="booking-container">
             <div className="booking-search-wrap"><RoomSearchFilter
               initialCheckIn={dates.checkInDate} initialCheckOut={dates.checkOutDate}
-              initialAdults={guests.adults} initialChildren={guests.children}
+              initialCheckInTime={dates.expectedCheckInTime} initialCheckOutTime={dates.expectedCheckOutTime}
+              initialBed={bed}
+              initialLodgingKind={lodgingKind}
+              searchOnStayConfirm
               onSearch={submitSearch} isLoading={busy || (searched && availability.isFetching)}
             /></div>
             <div className="booking-layout">
               <section className="booking-results" aria-labelledby="room-selection-heading">
-                <h1 id="room-selection-heading" tabIndex={-1}>Chọn phòng của bạn</h1>
-                <p className="booking-muted">Xem giá theo ngày lưu trú và chọn phòng phù hợp với số khách.</p>
+                <h1 id="room-selection-heading" tabIndex={-1}>Chọn chỗ ở</h1>
+                <p className="booking-muted">Chọn phòng còn trống theo ngày lưu trú và loại giường. Có thể chỉnh số khách cho từng phòng trong giỏ.</p>
                 {notice ? <p className="booking-notice" role="status">{notice}</p>
                   : preferredRoomUnavailableNotice ? <p className="booking-notice booking-error" role="status">{preferredRoomUnavailableNotice}</p>
                   : !allRoomsPreAssigned && (preferences.viewPreference || (preferences.floorPreference !== 'ANY') || guest.specialRequests) ? (
@@ -596,16 +682,34 @@ export function BookingPage() {
                   ) : null}
                 {error && <p className="booking-notice booking-error" role="alert">{error}</p>}
                 {searched && availability.isSuccess && matchingRooms.length > 0 &&
-                  <BookingFilters categories={[...categories.values()]} selected={selectedCategories} onApply={setSelectedCategories} descending={descending} onSort={setDescending} />}
+                  <BookingFilters categories={roomCodeCategories.length ? [] : [...categories.values()]} selected={selectedCategories} onApply={setSelectedCategories} descending={descending} onSort={setDescending} />}
                 {!searched ? <div className="booking-panel booking-empty"><BedDouble size={31} strokeWidth={1.5} /><p>{preferredRoom ? 'Chọn ngày lưu trú để kiểm tra hạng phòng bạn quan tâm.' : 'Chọn ngày lưu trú và tìm phòng để xem tình trạng phòng trống.'}</p></div>
                   : availability.isPending ? <div role="status" className="booking-results__loading"><span>Đang kiểm tra phòng trống…</span><div aria-hidden="true" /><div aria-hidden="true" /></div>
                   : availability.isError ? <div className="booking-panel booking-empty" role="alert"><p>Chưa tải được tình trạng phòng.</p><Button type="button" variant="outline" onClick={() => availability.refetch()}>Thử lại</Button></div>
-                  : visibleRooms.length === 0 ? <div className="booking-panel booking-empty"><p>{matchingRooms.length ? 'Không có phòng phù hợp với bộ lọc.' : 'Không tìm thấy phòng phù hợp với ngày hoặc số khách đã chọn.'}</p>
+                  : roomCodeCategories.length === 0 && visibleRooms.length === 0 ? <div className="booking-panel booking-empty"><p>{matchingRooms.length
+                    ? 'Không có chỗ trống thuộc hạng phòng đã lọc.'
+                    : lodgingKind
+                      ? `Không tìm thấy ${lodgingKindLabel(lodgingKind)} còn trống phù hợp với lựa chọn của bạn.`
+                      : 'Không có chỗ ở còn trống phù hợp với lựa chọn của bạn.'}</p>
                     {matchingRooms.length > 0 && <Button variant="outline" type="button" onClick={() => setSelectedCategories([])}>Xóa bộ lọc</Button>}
                   </div>
                   : <>
-                    {preferredRoom && !matchingRooms.some((room) => room.roomTypeId === preferredRoom && room.availableCount > 0) &&
-                      <p className="booking-notice" role="status">Hạng phòng bạn quan tâm không có phòng phù hợp cho lựa chọn này.</p>}
+                    {preferredUnavailable &&
+                      <p className="booking-notice" role="status">Loại chỗ ở bạn quan tâm không còn chỗ phù hợp với lựa chọn này.</p>}
+                    {roomCodeCategories.length > 0 && (
+                      <RoomCategoryPicker
+                        categories={roomCodeCategories}
+                        categoryId={chosenCategoryId}
+                        view={chosenView}
+                        selected={selected}
+                        descending={descending}
+                        busy={busy || availability.isFetching}
+                        detailSearch={detailSearch.toString()}
+                        onChooseCategory={chooseRoomCategory}
+                        onChooseView={chooseRoomView}
+                        onToggle={({ roomType, room }) => handleTogglePhysicalRoom(roomType, room)}
+                      />
+                    )}
                     <div className="booking-room-list">{visibleRooms.map((room) => {
                       const roomSelectedItems = selected.filter((item) => item.roomTypeId === room.roomTypeId);
                       return (
@@ -617,7 +721,8 @@ export function BookingPage() {
                           selectedItems={roomSelectedItems}
                           onTogglePhysicalRoom={handleTogglePhysicalRoom}
                           onQuantityChange={changeQuantity}
-                          detailSearch={detailSearch}
+                          isLoading={busy || availability.isFetching}
+                          detailSearch={detailSearch.toString()}
                         />
                       );
                     })}</div>
@@ -724,7 +829,7 @@ export function BookingPage() {
                       <label>
                         <Building2 size={22} aria-hidden="true" />
                         <span>
-                          <strong>Thanh toán tiền mặt tại khách sạn</strong>
+                          <strong>Thanh toán tiền mặt tại resort</strong>
                           <small>Xác nhận giữ phòng và thanh toán tiền mặt trực tiếp tại quầy lễ tân khi nhận phòng.</small>
                         </span>
                         <input
@@ -855,11 +960,11 @@ export function BookingPage() {
         {editRoom && <div className="booking-dialog-form">
           <p>
             {editRoom.roomTypeName}
-            {editRoom.roomNumber ? ` · Phòng ${editRoom.roomNumber}` : ''}
+            {editRoom.roomNumber ? ` · ${lodgingKindLabel(editRoom.lodgingKind)} ${editRoom.roomNumber}` : ''}
           </p>
-          <div className="booking-guest-row"><span>Người lớn</span><QuantityStepper label="người lớn" min={1} max={6}
+          <div className="booking-guest-row"><span>Người lớn</span><QuantityStepper label="người lớn" min={1} max={MAX_ADULTS_PER_UNIT}
             value={editRoom.adults} onChange={(adults) => setEditRoom({ ...editRoom, adults })} /></div>
-          <div className="booking-guest-row"><span>Trẻ em</span><QuantityStepper label="trẻ em" max={4} value={editRoom.children}
+          <div className="booking-guest-row"><span>Trẻ em</span><QuantityStepper label="trẻ em" max={MAX_CHILDREN_PER_UNIT} value={editRoom.children}
             onChange={(children) => setEditRoom({ ...editRoom, children })} /></div>
           {(!editAvailability || !fitsGuests(editAvailability, editRoom)) && <p className="booking-error">Không thể áp dụng số khách này cho phòng đã chọn.</p>}
           <Button type="button" disabled={busy || !editAvailability || !fitsGuests(editAvailability, editRoom)} onClick={() => {

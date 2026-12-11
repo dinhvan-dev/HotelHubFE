@@ -5,7 +5,7 @@
   .booking-hero > img { object-position: center 50%; }
   .booking-search-wrap { position: relative; z-index: 2; margin-top: -38px; }
   .booking-search {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) auto;
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 0; align-items: stretch; text-align: left; padding: 12px; background: var(--booking-surface);
     border: 1px solid var(--border-color); border-radius: var(--booking-radius);
   }
@@ -20,6 +20,7 @@
   .booking-search__field > span { flex: 1; min-width: 0; }
   .booking-search__field small { display: block; color: var(--booking-muted); font-size: .8125rem; }
   .booking-search__field strong { display: block; font-size: .9375rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .booking-search__field select { display: block; width: 100%; min-height: 26px; background: var(--booking-surface); font-size: .9375rem; font-weight: 600; cursor: pointer; }
   .booking-search__submit { min-height: 48px; min-width: 124px; align-self: center; }
   .booking-search__error { grid-column: 1 / -1; padding: 8px 12px 0; color: var(--color-error); }
   .booking-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(330px, 3fr); align-items: start; gap: var(--booking-gap); padding: 44px 0 56px; }
@@ -61,6 +62,21 @@
   .booking-room-card__bottom { display: flex; justify-content: space-between; align-items: end; gap: 12px; border-top: 1px solid var(--border-color); padding-top: 10px; }
   .booking-room-card__bottom strong { font-size: clamp(1.125rem, 1.5vw, 1.375rem); font-variant-numeric: tabular-nums; }
   .booking-room-card__bottom p + p { font-size: .8125rem; }
+  .booking-category-picker { display: grid; gap: 18px; }
+  .booking-category-picker__field { display: grid; gap: 8px; min-width: 0; }
+  .booking-category-picker__field legend, .booking-category-picker__field > span { font-weight: 700; }
+  .booking-category-picker__field > select { min-height: 44px; width: min(100%, 22rem); padding: 8px 12px; border: 1px solid var(--booking-border); border-radius: var(--radius-sm); background: var(--booking-surface); }
+  .booking-category-picker__categories { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .booking-category-picker__categories > button[aria-pressed="true"] { background: var(--color-primary-hover); border-color: var(--color-primary-hover); color: white; }
+  .booking-room-code-list { display: grid; gap: 8px; margin-top: 8px; }
+  .booking-room-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border: 1px solid var(--booking-border); border-radius: var(--radius-sm); padding: 8px 12px; }
+  .booking-room-code:has(input:checked) { border-color: var(--color-primary-hover); background: var(--booking-inset); }
+  .booking-room-code__choice { flex: 1 1 210px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; cursor: pointer; }
+  .booking-room-code__choice > :nth-child(2) { display: grid; gap: 2px; }
+  .booking-room-code__choice input { flex-shrink: 0; accent-color: var(--color-primary-hover); }
+  .booking-room-code__choice small { color: var(--booking-muted); }
+  .booking-room-code__price { margin-inline-start: auto; font-size: .875rem; white-space: nowrap; }
+  .booking-room-code > a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; }
   .booking-room-details { display: grid; gap: 8px; }
   .booking-room-details img { width: 100%; max-height: 320px; object-fit: cover; }
   .booking-room-details ul { list-style: disc inside; }
@@ -96,7 +112,7 @@
   .booking-dialog-form, .booking-customer-form, .booking-payment, .booking-confirmation { display: grid; gap: 16px; }
   .booking-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; gap: 12px 16px; }
   .booking-dialog-form label, .booking-customer-form label { display: grid; gap: 6px; font-size: .875rem; min-width: 0; }
-  .booking-dialog-form input[type="date"], .booking-customer-form :is(select, textarea) { display: block; width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--booking-border); border-radius: var(--radius-sm); padding: 10px; background: white; }
+  .booking-dialog-form input:is([type="date"], [type="time"]), .booking-customer-form :is(select, textarea) { display: block; width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--booking-border); border-radius: var(--radius-sm); padding: 10px; background: white; }
   .booking-guest-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .booking-choice, .booking-customer-form .booking-choice { display: flex; align-items: center; min-height: 44px; gap: 8px; cursor: pointer; }
   .booking-choice input { width: 18px; height: 18px; flex: 0 0 auto; cursor: pointer; }

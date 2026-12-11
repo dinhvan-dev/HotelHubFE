@@ -12,8 +12,10 @@ import {
   Server,
   Layers,
   Award,
+  MapPin,
 } from 'lucide-react';
 import { propertyApi } from '../features/property/services/propertyApi';
+import { ResortZonesPanel } from '../features/property/components/ResortZonesPanel';
 import { useDocumentTitle } from '../hooks';
 import { AdminStaffTab } from './admin/AdminStaffTab';
 import { AdminRoomCategoriesTab } from './admin/AdminRoomCategoriesTab';
@@ -21,7 +23,7 @@ import { AdminRoomTypesTab } from './admin/AdminRoomTypesTab';
 import { AdminRoomsTab } from './admin/AdminRoomsTab';
 import { AdminSystemLogs } from './admin/AdminSystemLogs';
 
-type AdminTab = 'staff' | 'roomCategories' | 'roomTypes' | 'rooms' | 'settings';
+type AdminTab = 'staff' | 'roomCategories' | 'roomTypes' | 'zones' | 'rooms' | 'settings';
 
 export const AdminOverview: React.FC = () => {
   useDocumentTitle('Trung Tâm Quản Trị Hệ Thống - HotelHub');
@@ -72,7 +74,7 @@ export const AdminOverview: React.FC = () => {
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
               Quản trị toàn diện nhân sự & phân quyền đa tầng (RBAC), cấu hình danh mục buồng phòng,
-              giám sát hạ tầng kỹ thuật và chính sách vận hành của khách sạn.
+              giám sát hạ tầng kỹ thuật và chính sách vận hành của resort.
             </p>
           </div>
 
@@ -235,6 +237,21 @@ export const AdminOverview: React.FC = () => {
 
         <button
           onClick={() => {
+            setCurrentTab('zones');
+            setError('');
+          }}
+          className={`flex-1 min-w-[140px] py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            currentTab === 'zones'
+              ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <MapPin className="w-4 h-4" />
+          <span>Phân Khu Lưu Trú</span>
+        </button>
+
+        <button
+          onClick={() => {
             setCurrentTab('rooms');
             setError('');
           }}
@@ -303,6 +320,8 @@ export const AdminOverview: React.FC = () => {
           }}
         />
       )}
+
+      {currentTab === 'zones' && <ResortZonesPanel />}
 
       {currentTab === 'rooms' && (
         <AdminRoomsTab

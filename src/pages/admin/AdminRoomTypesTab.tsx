@@ -23,6 +23,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { RoomImageManager } from '../../features/property/components/RoomImageManager';
+import { LodgingTypeFields } from '../../features/property/components/LodgingTypeFields';
+import { isWholeUnit, lodgingKindLabel, readLodgingTypeFields } from '../../features/property/constants/lodging';
 
 interface AdminRoomTypesTabProps {
   onNotice: (msg: string) => void;
@@ -171,6 +173,7 @@ export const AdminRoomTypesTab: React.FC<AdminRoomTypesTabProps> = ({ onNotice, 
         code: String(form.get('code') || '').trim().toUpperCase(),
         name: String(form.get('name') || '').trim(),
         roomCategoryId: selectedCategoryId,
+        ...readLodgingTypeFields(form),
         basePrice: Number(form.get('basePrice')) || 0,
         maxOccupancy: Number(form.get('maxOccupancy')) || 2,
         extraAdultsAllowed: Number(form.get('extraAdultsAllowed')) || 0,
@@ -392,6 +395,8 @@ export const AdminRoomTypesTab: React.FC<AdminRoomTypesTabProps> = ({ onNotice, 
                         </div>
 
                         <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 font-medium">
+                          <span>{lodgingKindLabel(rt.lodgingKind)}{isWholeUnit(rt.lodgingKind) ? ' nguyên căn' : ''}</span>
+                          <span>{rt.bedroomCount ?? 1} phòng ngủ</span>
                           <span>Sức chứa: <strong>{rt.maxOccupancy} người lớn</strong></span>
                           <span>Giường: <strong>{rt.bedConfiguration || 'Tiêu chuẩn'}</strong></span>
                           <span>Diện tích: <strong>{rt.sizeM2 || 35} m²</strong></span>
@@ -482,17 +487,19 @@ export const AdminRoomTypesTab: React.FC<AdminRoomTypesTabProps> = ({ onNotice, 
                   <Input
                     name="name"
                     label="Tên loại phòng"
-                    placeholder="VD: Deluxe King"
+                    placeholder="Ví dụ Deluxe King hoặc Villa biển 2 phòng ngủ"
                     defaultValue={selectedRoomType?.name || ''}
                     required
                   />
                 </div>
 
+                <LodgingTypeFields roomType={selectedRoomType} />
+
                 <div className="grid grid-cols-2 gap-3">
                   <Input
                     name="basePrice"
                     type="number"
-                    label="Giá niêm yết (VNĐ/đêm)"
+                    label="Giá mỗi đêm cho một phòng hoặc một căn (VNĐ)"
                     placeholder="VD: 1800000"
                     defaultValue={selectedRoomType?.basePrice || 1500000}
                     required
@@ -500,7 +507,7 @@ export const AdminRoomTypesTab: React.FC<AdminRoomTypesTabProps> = ({ onNotice, 
                   <Input
                     name="maxOccupancy"
                     type="number"
-                    label="Sức chứa người lớn"
+                    label="Sức chứa người lớn mỗi phòng/căn"
                     defaultValue={selectedRoomType?.maxOccupancy || 2}
                     required
                   />

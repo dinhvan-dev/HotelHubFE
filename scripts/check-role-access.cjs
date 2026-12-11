@@ -27,6 +27,11 @@ assert.equal(hasPermission(['GUEST'], 'admin'), false);
 assert.equal(hasPermission(['HOUSEKEEPER'], 'billing'), false);
 assert.equal(hasPermission(['HOUSEKEEPER'], 'createCleaningTask'), false);
 assert.equal(hasPermission(['HOUSEKEEPER'], 'cleanRooms'), true);
+for (const role of ['ADMIN', 'MANAGER', 'RECEPTIONIST']) {
+  assert.equal(hasPermission([role], 'housekeeping'), true);
+  assert.equal(hasPermission([role], 'createCleaningTask'), true);
+  assert.equal(hasPermission([role], 'cleanRooms'), false);
+}
 assert.equal(hasPermission(['RECEPTIONIST'], 'createCleaningTask'), true);
 assert.equal(hasPermission(['RECEPTIONIST'], 'manageBlacklist'), false);
 assert.equal(hasPermission(['ACCOUNTANT'], 'addCharge'), false);

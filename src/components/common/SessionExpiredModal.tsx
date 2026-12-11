@@ -32,7 +32,7 @@ export const SessionExpiredModal: React.FC = () => {
         </h3>
 
         <p className="text-xs text-slate-500 leading-relaxed mb-6">
-          Để đảm bảo an toàn bảo mật cho dữ liệu khách sạn, phiên đăng nhập của bạn đã kết thúc do hết hạn xác thực hoặc tài khoản vừa đăng xuất từ một cửa sổ khác.
+          Để đảm bảo an toàn bảo mật cho dữ liệu resort, phiên đăng nhập của bạn đã kết thúc do hết hạn xác thực hoặc tài khoản vừa đăng xuất từ một cửa sổ khác.
         </p>
 
         <Button

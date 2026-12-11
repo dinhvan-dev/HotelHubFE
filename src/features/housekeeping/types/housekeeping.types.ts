@@ -11,6 +11,9 @@ export interface HousekeepingTaskResponse extends Partial<BaseEntity> {
   roomId?: string;
   roomNumber: string | null;
   floor: number | null;
+  zoneId?: string | null;
+  zoneName?: string | null;
+  lodgingKind?: LodgingKind | null;
   roomTypeName?: string;
   taskType?: TaskTypeValue;
   taskStatus?: TaskStatusType;
@@ -64,3 +67,4 @@ export interface RoomCleaningSummaryResponse {
   pendingTasks: number;
   completedTasksToday: number;
 }
+import type { LodgingKind } from '../../property/types/room.types';

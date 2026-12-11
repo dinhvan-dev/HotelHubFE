@@ -8,6 +8,7 @@ import { propertyApi } from '../features/property/services/propertyApi';
 import { frontofficeApi } from '../features/frontoffice/services/frontofficeApi';
 import { RoomMatrixGrid } from '../features/frontoffice/components/RoomMatrixGrid';
 import { FloorFilter } from '../features/property/components/FloorFilter';
+import { ResortZoneFilter } from '../features/property/components/ResortZoneFilter';
 import { CheckInModal } from '../features/frontoffice/components/CheckInModal';
 import { CheckOutModal } from '../features/frontoffice/components/CheckOutModal';
 import { WalkInBookingModal } from '../features/frontoffice/components/WalkInBookingModal';
@@ -25,12 +26,13 @@ import { getRoomStatusConfig } from '../utils/roomStatusHelper';
 const statusOptions = [{ value: 'ALL', label: 'Tất cả trạng thái' }, ...ROOM_STATUS_OPTIONS];
 
 export const FrontOfficePage: React.FC = () => {
-  useDocumentTitle('Quầy Lễ Tân - Sơ Đồ Phòng');
+  useDocumentTitle('Quầy lễ tân | Sơ đồ phân khu');
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCheckInCode = searchParams.get('checkInCode') || undefined;
 
   const [selectedFloor, setSelectedFloor] = useState<number | null>(null);
+  const [zoneId, setZoneId] = useState('');
   const [activeRoom, setActiveRoom] = useState<RoomResponse | null>(null);
   const [checkInBookingCode, setCheckInBookingCode] = useState<string | undefined>(initialCheckInCode);
   const [modalType, setModalType] = useState<'checkin' | 'checkout' | 'charges' | 'status' | 'walkin' | null>(
@@ -55,36 +57,26 @@ export const FrontOfficePage: React.FC = () => {
     refetchInterval: 15000,
   });
 
-  const { floors, floorCounts, totalRooms } = useMemo(() => {
-    const data = floorPlanRes?.data || [];
-    const floorsList = Array.from(new Set(data.map((fp) => fp.floor))).sort((a, b) => a - b);
+  const roomsInScope = useMemo(() => {
+    const allRooms = (floorPlanRes?.data ?? []).flatMap((floor) => floor.rooms ?? []);
+    return zoneId ? allRooms.filter((room) => room.zoneId === zoneId) : allRooms;
+  }, [floorPlanRes?.data, zoneId]);
+
+  const { floors, floorCounts } = useMemo(() => {
     const counts: Record<number, number> = {};
-    let total = 0;
+    for (const { floor } of roomsInScope) {
+      if (floor != null) counts[floor] = (counts[floor] ?? 0) + 1;
+    }
+    return { floors: Object.keys(counts).map(Number).sort((a, b) => a - b), floorCounts: counts };
+  }, [roomsInScope]);
 
-    data.forEach((fp) => {
-      const count = fp.totalRooms ?? fp.rooms?.length ?? 0;
-      counts[fp.floor] = count;
-      total += count;
-    });
-
-    return { floors: floorsList, floorCounts: counts, totalRooms: total };
-  }, [floorPlanRes?.data]);
-
-  const allFloors = floorPlanRes?.data ?? [];
-  const allRooms = allFloors.flatMap((floor) => floor.rooms ?? []);
   const searchTerm = keyword.trim().toLowerCase();
-  const hasRoomFilter = statusFilter !== 'ALL' || searchTerm !== '';
-  const visibleFloors = allFloors
-    .filter((floor) => selectedFloor === null || floor.floor === selectedFloor)
-    .map((floor) => ({
-      ...floor,
-      totalRooms: floorCounts[floor.floor],
-      rooms: (floor.rooms ?? []).filter((room) =>
-        (statusFilter === 'ALL' || room.status === statusFilter) &&
-        `${room.roomNumber} ${room.currentBookingCode ?? ''}`.toLowerCase().includes(searchTerm)
-      ),
-    }))
-    .filter((floor) => floor.rooms.length > 0);
+  const hasRoomFilter = statusFilter !== 'ALL' || searchTerm !== '' || selectedFloor !== null;
+  const visibleRooms = roomsInScope.filter((room) =>
+    (selectedFloor === null || room.floor === selectedFloor) &&
+    (statusFilter === 'ALL' || room.status === statusFilter) &&
+    `${room.roomNumber} ${room.currentBookingCode ?? ''}`.toLowerCase().includes(searchTerm)
+  );
 
   const showToast = (msg: string) => {
     setFeedbackMsg(msg);
@@ -176,13 +168,6 @@ export const FrontOfficePage: React.FC = () => {
             Làm mới
           </Button>
 
-          <FloorFilter
-            selectedFloor={selectedFloor}
-            onSelectFloor={setSelectedFloor}
-            floors={floors}
-            floorCounts={floorCounts}
-            totalRooms={totalRooms}
-          />
         </div>
       </div>
 
@@ -210,9 +195,24 @@ export const FrontOfficePage: React.FC = () => {
         </Button>
       </form>
 
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-64">
+          <ResortZoneFilter value={zoneId} onChange={(id) => { setZoneId(id); setSelectedFloor(null); }} />
+        </div>
+        {floors.length > 0 && (
+          <FloorFilter
+            selectedFloor={selectedFloor}
+            onSelectFloor={setSelectedFloor}
+            floors={floors}
+            floorCounts={floorCounts}
+            totalRooms={roomsInScope.length}
+          />
+        )}
+      </div>
+
       <section aria-labelledby="room-summary-title" className="space-y-2">
         <h2 id="room-summary-title" className="text-sm font-semibold text-slate-700">
-          Trạng thái phòng toàn khách sạn
+          {zoneId ? 'Trạng thái phòng/căn trong phân khu' : 'Trạng thái phòng/căn toàn khu nghỉ dưỡng'}
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
           {ROOM_STATUS_OPTIONS.map(({ value, label }) => (
@@ -227,7 +227,7 @@ export const FrontOfficePage: React.FC = () => {
                 {label}
               </span>
               <span className="block text-3xl font-semibold mt-2">
-                {floorPlanRes && !isError ? allRooms.filter((room) => room.status === value).length : '—'}
+                {floorPlanRes && !isError ? roomsInScope.filter((room) => room.status === value).length : '—'}
               </span>
             </button>
           ))}
@@ -248,11 +248,14 @@ export const FrontOfficePage: React.FC = () => {
         <LoadingSpinner text="Đang tải sơ đồ phòng vật lý..." />
       ) : isError ? (
         <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-700">Không tải được sơ đồ phòng. Hãy thử làm mới.</p>
-      ) : visibleFloors.length === 0 && (hasRoomFilter || selectedFloor !== null) ? (
-        <p className="rounded-xl bg-white p-8 text-center text-slate-500">Không có phòng phù hợp với bộ lọc.</p>
+      ) : visibleRooms.length === 0 ? (
+        <p className="rounded-xl bg-white p-8 text-center text-slate-500">
+          {roomsInScope.length === 0 && zoneId ? 'Phân khu này chưa có phòng/căn.' : 'Không có phòng/căn phù hợp.'}
+        </p>
       ) : (
         <RoomMatrixGrid
-          floorPlans={visibleFloors}
+          rooms={visibleRooms}
+          roomsInScope={roomsInScope}
           isFiltered={hasRoomFilter}
           onRoomClick={handleRoomClick}
         />

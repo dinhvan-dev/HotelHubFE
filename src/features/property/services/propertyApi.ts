@@ -14,11 +14,21 @@ import type {
   CreateRoomRequest,
   RoomImageUploadResponse,
   PublicRoomShowcaseResponse,
+  ResortZone,
+  ResortZoneKind,
 } from '../types/room.types';
 import type { RoomStatusType } from '../../../constants/roomStatus';
 import type { RoomViewType } from '../../../constants/roomView';
 
 export const propertyApi = {
+  getResortZones: () => http.get<ResortZone[]>(API_ENDPOINTS.PROPERTY.RESORT_ZONES),
+
+  createResortZone: (data: { name: string; kind: ResortZoneKind }) =>
+    http.post<ResortZone>(API_ENDPOINTS.PROPERTY.RESORT_ZONES, data),
+
+  renameResortZone: (id: string, name: string) =>
+    http.patch<ResortZone>(API_ENDPOINTS.PROPERTY.RESORT_ZONE_BY_ID(id), { name }),
+
   // 0. Quản lý Hạng phòng (Room Categories)
   getRoomCategories: (config?: AxiosRequestConfig): Promise<ApiResponse<RoomCategoryResponse[]>> =>
     http.get<RoomCategoryResponse[]>(API_ENDPOINTS.PROPERTY.ROOM_CATEGORIES, config),
@@ -148,6 +158,7 @@ export const propertyApi = {
       status?: RoomStatusType;
       floor?: number;
       roomTypeId?: string;
+      zoneId?: string;
       page?: number;
       size?: number;
     },

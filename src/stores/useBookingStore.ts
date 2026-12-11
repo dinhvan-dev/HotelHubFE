@@ -4,6 +4,8 @@ import { calculateNights } from '../utils/formatDate';
 import { estimateDeposit } from '../utils/formatCurrency';
 import type { FloorPreference } from '../features/booking/types/booking.types';
 import type { RoomViewType } from '../constants/roomView';
+import type { LodgingKind } from '../features/property/types/room.types';
+import type { LodgingFilter } from '../features/property/constants/lodging';
 
 const BOOKING_DRAFT_STORAGE_KEY = 'draft_booking';
 const DEFAULT_REDISSON_LOCK_TTL_SECONDS = 300; // 5 phút khóa giữ chỗ
@@ -13,7 +15,9 @@ export interface BookingDraftItem {
   selectionId?: string;
   roomId?: string;
   roomNumber?: string;
-  roomFloor?: number;
+  roomZoneName?: string;
+  lodgingKind?: LodgingKind;
+  roomFloor?: number | null;
   roomViewType?: RoomViewType;
   imageUrl?: string;
   roomTypeName: string;
@@ -36,8 +40,9 @@ export interface BookingDraft {
   idNumber?: string;
   checkInDate?: string; // YYYY-MM-DD
   checkOutDate?: string; // YYYY-MM-DD
-  searchAdults?: number;
-  searchChildren?: number;
+  expectedCheckInTime?: string;
+  expectedCheckOutTime?: string;
+  searchLodgingKind?: LodgingFilter;
   nights: number;
   items: BookingDraftItem[];
   floorPreference?: FloorPreference;

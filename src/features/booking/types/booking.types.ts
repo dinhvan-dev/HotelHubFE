@@ -1,14 +1,15 @@
 import type { BookingStatusType, SourceTypeKey } from '../constants/bookingStatus';
 import type { RoomViewType } from '../../../constants/roomView';
 import type { BaseEntity, MoneyAmount, ISODateString, ISODateTimeString } from '../../../types/api.types';
-import type { RoomResponse } from '../../property/types/room.types';
+import type { LodgingKind, RoomResponse } from '../../property/types/room.types';
 
 export type FloorPreference = 'ANY' | 'HIGH' | 'LOW';
 
 export interface AvailableRoomOption {
   roomId: string;
   roomNumber: string;
-  floor: number;
+  zoneName?: string;
+  floor: number | null;
   viewType?: RoomViewType;
   coverImageUrl?: string;
   galleryImages?: string[];
@@ -20,6 +21,8 @@ export interface RoomAvailabilityResponse {
   roomTypeId: string;
   roomTypeCode: string;
   roomTypeName: string;
+  lodgingKind?: LodgingKind;
+  bedroomCount?: number;
   roomCategoryId?: string;
   roomCategoryCode?: string;
   roomCategoryName?: string;
@@ -57,6 +60,8 @@ export interface BookingCreateRequest {
   guestId: string;
   checkInDate: ISODateString | string;
   checkOutDate: ISODateString | string;
+  expectedCheckInTime?: string;
+  expectedCheckOutTime?: string;
   items: BookingItemRequest[];
   depositAmount?: MoneyAmount;
   sourceType?: SourceTypeKey;
@@ -74,6 +79,8 @@ export interface BookingCreateRequest {
 export interface GuestBookingCreateRequest {
   checkInDate: ISODateString | string;
   checkOutDate: ISODateString | string;
+  expectedCheckInTime?: string;
+  expectedCheckOutTime?: string;
   items: BookingItemRequest[];
   fullName: string;
   phoneNumber: string;
@@ -121,7 +128,7 @@ export interface BookingItemResponse {
   bedConfiguration?: string;
   roomId?: string;
   roomNumber?: string;
-  roomFloor?: number;
+  roomFloor?: number | null;
   roomViewType?: RoomViewType;
   nightlyRate: MoneyAmount;
   subtotal: MoneyAmount;
@@ -143,6 +150,8 @@ export interface BookingResponse extends Partial<BaseEntity> {
   roomNumber?: string;
   checkInDate: ISODateString | string;
   checkOutDate: ISODateString | string;
+  expectedCheckInTime?: string | null;
+  expectedCheckOutTime?: string | null;
   totalNights?: number;
   totalRooms?: number;
   status: BookingStatusType;

@@ -15,11 +15,11 @@ import {
 export const AdminSystemLogs: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Cấu hình tham số khách sạn */}
+      {/* Cấu hình tham số resort */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
         <div>
           <h2 className="text-base font-black text-slate-900">
-            Tham Số Vận Hành Cốt Lõi Của Khách Sạn
+            Tham số vận hành resort
           </h2>
           <p className="text-xs text-slate-500">
             Các quy định và tiêu chuẩn phục vụ được áp dụng xuyên suốt toàn hệ thống PMS
@@ -126,7 +126,7 @@ export const AdminSystemLogs: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5" /> SUPERUSER DIRECT ACCESS
           </div>
           <h2 className="text-lg font-black text-white mt-1">
-            Lối Tắt Đến Tất Cả Các Phân Hệ Vận Hành Khách Sạn
+            Lối tắt đến các phân hệ vận hành
           </h2>
           <p className="text-xs text-slate-400">
             Là Quản trị viên hệ thống, bạn có đặc quyền kiểm tra và hỗ trợ vận hành bất kỳ phân hệ nào

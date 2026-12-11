@@ -7,6 +7,8 @@ import { Select } from '../../../components/ui/Select';
 import { TASK_STATUS_LABELS } from '../constants/housekeepingConstants';
 import { usePermission } from '../../../hooks/usePermission';
 import { getErrorMessage } from '../../../utils/errorHandler';
+import { lodgingKindLabel } from '../../property/constants/lodging';
+import { formatRoomFloor } from '../../../constants/roomView';
 
 export function TaskDetails({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
@@ -65,7 +67,11 @@ export function TaskDetails({ id }: { id: string }) {
       {query.isPending && <p>Đang tải công việc…</p>}
       {query.isError && <p role="alert">Không tải được công việc. <button onClick={() => void query.refetch()}>Thử lại</button></p>}
       {task && <dl className="space-y-3">
-        <div><dt>Phòng</dt><dd className="font-semibold">{task.roomNumber ?? 'Phòng không còn trong danh mục'}</dd></div>
+        <div><dt>Phòng/căn</dt><dd className="font-semibold">{task.roomNumber
+          ? `${lodgingKindLabel(task.lodgingKind)} ${task.roomNumber}`
+          : 'Phòng không còn trong danh mục'}</dd></div>
+        {task.zoneName && <div><dt>Phân khu</dt><dd>{task.zoneName}</dd></div>}
+        {task.floor != null && <div><dt>Tầng</dt><dd>{formatRoomFloor(task.floor)}</dd></div>}
         <div><dt>Trạng thái</dt><dd>{task.taskStatus ? TASK_STATUS_LABELS[task.taskStatus] : 'Chưa có'}</dd></div>
         <div><dt>Nhân viên phụ trách</dt><dd>{task.assignedStaffName || 'Chưa phân công'}</dd></div>
         {task.notes && <div><dt>Ghi chú giao việc</dt><dd>{task.notes}</dd></div>}

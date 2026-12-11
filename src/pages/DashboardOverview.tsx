@@ -26,7 +26,7 @@ import { Button } from '../components/ui/Button';
 
 export const DashboardOverview: React.FC = () => {
   const navigate = useNavigate();
-  useDocumentTitle('Điều hành khách sạn');
+  useDocumentTitle('Điều hành resort');
   const { canCheckIn, canManageBilling, canCleanRooms } = usePermission();
 
   // 1. Tóm tắt tình trạng phòng vật lý (Tự động đồng bộ mỗi 20s)
@@ -86,10 +86,10 @@ export const DashboardOverview: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Điều hành khách sạn
+            Điều hành resort
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Theo dõi trạng thái phòng thời gian thực, tiến độ vận hành và doanh thu khách sạn
+            Theo dõi trạng thái phòng thời gian thực, tiến độ vận hành và doanh thu resort
           </p>
         </div>
 
@@ -106,7 +106,7 @@ export const DashboardOverview: React.FC = () => {
       </div>
 
       {isLoadingSummary ? (
-        <LoadingSpinner text="Đang đồng bộ dữ liệu khách sạn..." />
+        <LoadingSpinner text="Đang đồng bộ dữ liệu resort..." />
       ) : (
         <>
           {/* 2. Thanh Thao Tác Nhanh (Quick Actions) */}

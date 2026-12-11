@@ -24,7 +24,7 @@ export function normalizeRoles(input: unknown): RoleType[] {
 
 export const ROLE_LABELS: Record<RoleType, string> = {
   [Roles.ADMIN]: 'Quản trị viên hệ thống',
-  [Roles.MANAGER]: 'Quản lý khách sạn',
+  [Roles.MANAGER]: 'Quản lý resort',
   [Roles.RECEPTIONIST]: 'Nhân viên lễ tân',
   [Roles.HOUSEKEEPER]: 'Nhân viên buồng phòng',
   [Roles.ACCOUNTANT]: 'Nhân viên kế toán',

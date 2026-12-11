@@ -79,7 +79,7 @@ export function formatTime(date: string | Date | null | undefined): string {
 
 /**
  * Chuyển đổi Date sang định dạng API Spring Boot: YYYY-MM-DD
- * Luôn tính theo ngày của múi giờ khách sạn
+ * Luôn tính theo ngày của múi giờ của resort
  */
 export function formatDateForApi(date: Date = new Date()): ISODateString {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -92,14 +92,14 @@ export function formatDateForApi(date: Date = new Date()): ISODateString {
 }
 
 /**
- * Lấy ngày hôm nay theo múi giờ khách sạn (YYYY-MM-DD)
+ * Lấy ngày hôm nay theo múi giờ của resort (YYYY-MM-DD)
  */
 export function getTodayString(): ISODateString {
   return formatDateForApi(new Date());
 }
 
 /**
- * Lấy ngày mai theo múi giờ khách sạn (YYYY-MM-DD)
+ * Lấy ngày mai theo múi giờ của resort (YYYY-MM-DD)
  */
 export function getTomorrowString(): ISODateString {
   const tomorrow = new Date();

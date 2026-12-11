@@ -24,14 +24,18 @@ import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { RoomGalleryViewer } from '../features/property/components/RoomGalleryViewer';
 import { propertyApi } from '../features/property/services/propertyApi';
 import type { PublicRoomShowcaseResponse } from '../features/property/types/room.types';
+import { isWholeUnit, lodgingKindLabel } from '../features/property/constants/lodging';
 import { bookingApi } from '../features/booking/services/bookingApi';
+import { MAX_ADULTS_PER_UNIT, MAX_CHILDREN_PER_UNIT, parseGuestCount } from '../features/booking/roomSelection';
 import { nextStayDay, validStay } from '../features/booking/stayDates';
 import { useDocumentTitle } from '../hooks';
 import { useBookingStore } from '../stores';
 import {
   ROOM_VIEW_BADGE_STYLES,
   ROOM_VIEW_LABELS,
+  compareRoomFloors,
   compareRoomNumbersNatural,
+  formatRoomFloor,
   formatRoomViewLabel,
   type RoomViewType,
 } from '../constants/roomView';
@@ -79,8 +83,8 @@ export function RoomDetailPage() {
     : nextStayDay(today);
 
   const nights = calculateNights(effectiveCheckIn, effectiveCheckOut);
-  const adults = adultsParam && /^\d+$/.test(adultsParam) ? Number(adultsParam) : 2;
-  const children = childrenParam && /^\d+$/.test(childrenParam) ? Number(childrenParam) : 0;
+  const adults = parseGuestCount(adultsParam, 1, MAX_ADULTS_PER_UNIT, 2);
+  const children = parseGuestCount(childrenParam, 0, MAX_CHILDREN_PER_UNIT, 0);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -155,9 +159,7 @@ export function RoomDetailPage() {
   const allRooms = useMemo(
     () =>
       [...(roomsQuery.data ?? [])].sort((a, b) =>
-        a.floor !== b.floor
-          ? a.floor - b.floor
-          : compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
+        compareRoomFloors(a.floor, b.floor) || compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
       ),
     [roomsQuery.data]
   );
@@ -181,13 +183,13 @@ export function RoomDetailPage() {
   );
 
   const groupedByFloor = useMemo(() => {
-    const map = new Map<number, PublicRoomShowcaseResponse[]>();
+    const map = new Map<number | null, PublicRoomShowcaseResponse[]>();
     for (const room of filteredRooms) {
       const list = map.get(room.floor);
       if (list) list.push(room);
       else map.set(room.floor, [room]);
     }
-    return Array.from(map.entries()).sort(([a], [b]) => a - b);
+    return Array.from(map.entries()).sort(([a], [b]) => compareRoomFloors(a, b));
   }, [filteredRooms]);
 
   const effectiveSelectedRoom = useMemo(() => {
@@ -209,11 +211,8 @@ export function RoomDetailPage() {
   }, [allRooms, selectedRoomId, initialRoomParam]);
 
   const isRoomAvailable = (roomId: string): boolean | undefined => {
-    if (!availabilityQuery.isSuccess || !roomTypeAvailability) return undefined;
-    if (availabilityByRoomId.has(roomId)) {
-      return availabilityByRoomId.get(roomId);
-    }
-    return roomTypeAvailability.availableCount > 0;
+    if (!availabilityQuery.isSuccess) return undefined;
+    return availabilityByRoomId.get(roomId) === true;
   };
 
   const buildBookingUrl = (includeRoomType: boolean, physicalRoomId?: string) => {
@@ -226,8 +225,20 @@ export function RoomDetailPage() {
     }
     params.set('checkIn', effectiveCheckIn);
     params.set('checkOut', effectiveCheckOut);
+    for (const key of ['checkInTime', 'checkOutTime', 'bed']) {
+      const value = searchParams.get(key);
+      if (value) params.set(key, value);
+    }
     if (adultsParam) params.set('adults', String(adults));
     if (childrenParam) params.set('children', String(children));
+    const kind = includeRoomType ? detail?.lodgingKind : searchParams.get('lodgingKind');
+    if (kind != null) params.set('lodgingKind', kind);
+    if (!includeRoomType && fromSource === 'booking') {
+      for (const key of ['roomCategoryId', 'viewType', 'maxPrice', 'keyword']) {
+        const value = searchParams.get(key);
+        if (value) params.set(key, value);
+      }
+    }
     const qs = params.toString();
     return qs ? `/booking?${qs}` : '/booking';
   };
@@ -292,6 +303,9 @@ export function RoomDetailPage() {
   }
 
   const fallbackCoverImage = detail.coverImageUrl || detail.imageUrl;
+  const wholeUnit = isWholeUnit(detail.lodgingKind);
+  const unitNoun = wholeUnit ? 'căn' : 'phòng';
+  const unitLabel = lodgingKindLabel(detail.lodgingKind);
   const overviewImages = collectUniqueImages(fallbackCoverImage, detail.galleryImages);
   const activeImages = effectiveSelectedRoom
     ? effectiveSelectedRoom.galleryImages && effectiveSelectedRoom.galleryImages.length > 0
@@ -308,7 +322,7 @@ export function RoomDetailPage() {
     : undefined;
 
   const activeBadgeText = effectiveSelectedRoom
-    ? `Phòng ${effectiveSelectedRoom.roomNumber} · Tầng ${effectiveSelectedRoom.floor}${
+    ? `${unitLabel} ${effectiveSelectedRoom.roomNumber} · ${formatRoomFloor(effectiveSelectedRoom.floor)}${
         selectedViewLabel ? ` · ${selectedViewLabel}` : ''
       }${effectiveSelectedRoom.hasCustomImages ? ' · Ảnh thực tế' : ''}`
     : `Ảnh đại diện ${detail.name}`;
@@ -316,8 +330,8 @@ export function RoomDetailPage() {
   const floorSummary =
     allRooms.length > 0
       ? Array.from(new Set(allRooms.map((r) => r.floor)))
-          .sort((a, b) => a - b)
-          .map((f) => `T${f}`)
+          .sort(compareRoomFloors)
+          .map(formatRoomFloor)
           .join(', ')
       : null;
 
@@ -424,7 +438,7 @@ export function RoomDetailPage() {
                 images={activeImages}
                 alt={
                   effectiveSelectedRoom
-                    ? `Phòng ${effectiveSelectedRoom.roomNumber} - ${detail.name}`
+                    ? `${unitLabel} ${effectiveSelectedRoom.roomNumber} - ${detail.name}`
                     : detail.name
                 }
                 badgeText={activeBadgeText}
@@ -436,10 +450,10 @@ export function RoomDetailPage() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-mono font-bold">
-                        Phòng {effectiveSelectedRoom.roomNumber}
+                        {unitLabel} {effectiveSelectedRoom.roomNumber}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">
-                        Tầng {effectiveSelectedRoom.floor}
+                        {formatRoomFloor(effectiveSelectedRoom.floor)}
                       </span>
                       {effectiveSelectedRoom.viewType && (
                         <span
@@ -465,7 +479,7 @@ export function RoomDetailPage() {
                     <p className="text-xs text-slate-600">
                       {effectiveSelectedRoom.hasCustomImages
                         ? `Đang xem ${activeImages.length} ảnh thực tế riêng của phòng ${effectiveSelectedRoom.roomNumber}.`
-                        : `Phòng ${effectiveSelectedRoom.roomNumber} hiện đang dùng ảnh đại diện của loại phòng.`}
+                        : `${unitLabel} ${effectiveSelectedRoom.roomNumber} đang dùng ảnh đại diện của loại chỗ ở.`}
                     </p>
                   </div>
 
@@ -533,7 +547,7 @@ export function RoomDetailPage() {
                   <span className="text-3xl font-bold text-[var(--color-primary-hover)] tabular-nums">
                     {formatCurrency(detail.basePrice || 0)}
                   </span>
-                  <span className="text-sm text-slate-500">/ đêm</span>
+                  <span className="text-sm text-slate-500">{isWholeUnit(detail.lodgingKind) ? '/ căn / đêm' : '/ đêm'}</span>
                 </div>
               </div>
 
@@ -551,8 +565,8 @@ export function RoomDetailPage() {
                       }`}
                     >
                       {roomTypeAvailability.availableCount > 0
-                        ? `Còn ${roomTypeAvailability.availableCount} phòng trống`
-                        : 'Hết phòng'}
+                        ? `Còn ${roomTypeAvailability.availableCount} ${unitNoun} trống`
+                        : `Hết ${unitNoun}`}
                     </span>
                   )}
                 </div>
@@ -579,6 +593,14 @@ export function RoomDetailPage() {
                     <dt className="text-slate-500">Hạng phòng</dt>
                     <dd className="font-semibold text-slate-900 text-right">
                       {detail.roomCategoryName}
+                    </dd>
+                  </div>
+                )}
+                {isWholeUnit(detail.lodgingKind) && (
+                  <div className="py-2 flex items-center justify-between gap-4">
+                    <dt className="text-slate-500">Hình thức lưu trú</dt>
+                    <dd className="font-semibold text-slate-900 text-right">
+                      {lodgingKindLabel(detail.lodgingKind)} nguyên căn · {detail.bedroomCount ?? 1} phòng ngủ
                     </dd>
                   </div>
                 )}
@@ -635,15 +657,15 @@ export function RoomDetailPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900 inline-flex items-center gap-1.5">
                       <DoorOpen className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
-                      Đang chọn: Phòng {effectiveSelectedRoom.roomNumber}
+                      Đang chọn {unitLabel} {effectiveSelectedRoom.roomNumber}
                     </span>
                     <span className="text-[11px] font-semibold text-slate-600">
-                      Tầng {effectiveSelectedRoom.floor}
+                      {formatRoomFloor(effectiveSelectedRoom.floor)}
                     </span>
                   </div>
                   {selectedRoomAvailability === false ? (
                     <p className="text-xs text-rose-700 leading-relaxed">
-                      Phòng {effectiveSelectedRoom.roomNumber} đã có khách đặt trong khoảng{' '}
+                      {unitLabel} {effectiveSelectedRoom.roomNumber} không còn trống trong khoảng{' '}
                       <strong>
                         {formatDate(effectiveCheckIn)} – {formatDate(effectiveCheckOut)}
                       </strong>
@@ -651,8 +673,8 @@ export function RoomDetailPage() {
                     </p>
                   ) : (
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Bạn sẽ được giữ đúng <strong>Phòng {effectiveSelectedRoom.roomNumber}</strong>{' '}
-                      (Tầng {effectiveSelectedRoom.floor}
+                      Bạn sẽ được giữ đúng <strong>{unitLabel} {effectiveSelectedRoom.roomNumber}</strong>{' '}
+                      ({formatRoomFloor(effectiveSelectedRoom.floor)}
                       {selectedViewLabel ? ` · ${selectedViewLabel}` : ''}) để lưu trú khi hoàn tất đặt phòng.
                     </p>
                   )}
@@ -672,8 +694,8 @@ export function RoomDetailPage() {
                     >
                       <Sparkles className="w-4 h-4 mr-1.5" aria-hidden="true" />
                       {selectedRoomAvailability === false
-                        ? `Phòng ${effectiveSelectedRoom.roomNumber} đã có khách đặt`
-                        : `Đặt đúng Phòng ${effectiveSelectedRoom.roomNumber} ngay`}
+                        ? `${unitLabel} ${effectiveSelectedRoom.roomNumber} đã có khách đặt`
+                        : `Đặt đúng mã ${effectiveSelectedRoom.roomNumber}`}
                     </Button>
                     <Button
                       type="button"
@@ -818,7 +840,7 @@ export function RoomDetailPage() {
                 <div key={floor} className="space-y-3">
                   <div className="flex items-center gap-3">
                     <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
-                      Tầng {floor}
+                      {formatRoomFloor(floor)}
                     </h3>
                     <span className="text-xs text-slate-500">({floorRooms.length} phòng)</span>
                     <div className="h-px flex-1 bg-[var(--border-color)]" />
@@ -850,7 +872,7 @@ export function RoomDetailPage() {
                               {thumb ? (
                                 <img
                                   src={thumb}
-                                  alt={`Phòng ${room.roomNumber}`}
+                                  alt={`${unitLabel} ${room.roomNumber}`}
                                   loading="lazy"
                                   className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
                                     roomFree === false ? 'opacity-75 grayscale-[25%]' : ''
@@ -891,10 +913,10 @@ export function RoomDetailPage() {
                             <div className="p-4 space-y-2 flex-1">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-mono font-bold text-base text-slate-900">
-                                  Phòng {room.roomNumber}
+                                  {unitLabel} {room.roomNumber}
                                 </span>
                                 <span className="text-xs font-medium text-slate-500">
-                                  Tầng {room.floor}
+                                  {formatRoomFloor(room.floor)}
                                 </span>
                               </div>
 
@@ -934,7 +956,7 @@ export function RoomDetailPage() {
                                 className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary-hover)] hover:underline cursor-pointer"
                               >
                                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                                Chọn đặt P.{room.roomNumber}
+                                Chọn mã {room.roomNumber}
                               </button>
                             )}
                           </div>

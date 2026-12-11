@@ -18,7 +18,7 @@ export const ACCESS = {
   checkOut: reception,
   addCharge: reception,
   manageRooms: managers,
-  cleanRooms: [...managers, 'HOUSEKEEPER'] as RoleType[],
+  cleanRooms: ['HOUSEKEEPER'] as RoleType[],
   refund: managers,
   manageBlacklist: managers,
   manageRoles: ['ADMIN'] as RoleType[],
@@ -39,7 +39,7 @@ export function getRoleHome(roles: readonly string[]): string {
 }
 export const WORKSPACE_NAV = [
   { name: 'Quản trị hệ thống', path: '/dashboard/admin', permission: 'admin', icon: 'guests' },
-  { name: 'Điều hành khách sạn', path: '/dashboard/management', permission: 'overview', icon: 'overview' },
+  { name: 'Điều hành resort', path: '/dashboard/management', permission: 'overview', icon: 'overview' },
   { name: 'Phòng & hạng phòng', path: '/dashboard/property', permission: 'property', icon: 'frontoffice' },
   { name: 'Đội ngũ vận hành', path: '/dashboard/staff', permission: 'staff', icon: 'guests' },
   { name: 'Bàn lễ tân', path: '/dashboard/frontoffice', permission: 'frontoffice', icon: 'frontoffice' },

@@ -3,11 +3,11 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { ArrowUpRight, CalendarDays, Hotel, Menu, Search, UserRound, X } from 'lucide-react';
 import { BookingLookupModal } from '../features/booking/components/BookingLookupModal';
 import { selectIsAuthenticated, useAuthStore } from '../stores';
-import { hotel } from '../constants/hospitality';
+import { resort } from '../constants/hospitality';
 
 const navigation = [
   { label: 'Trang chủ', to: '/' },
-  { label: 'Khách sạn', to: '/hotel' },
+  { label: 'Resort', to: '/resort' },
   { label: 'Hạng phòng', to: '/rooms' },
 ];
 
@@ -34,7 +34,7 @@ export function GuestLayout() {
     return roles.some((role) => ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'HOUSEKEEPER', 'ACCOUNTANT'].includes(role));
   });
 
-  const overlay = pathname === '/' || pathname === '/hotel';
+  const overlay = pathname === '/' || pathname === '/resort';
   const transactional = pathname === '/booking' || pathname === '/payment/callback';
   const menuOpen = menuPath === pathname;
   const closeMenu = () => setMenuPath(null);
@@ -117,10 +117,10 @@ export function GuestLayout() {
         <div className="site-container">
           <div className="site-footer__brand"><HotelBrand /></div>
           <div className="site-footer__grid">
-            <div><h2>HotelHub Resort &amp; Spa</h2><p>{hotel.address}</p><a href={hotel.map} target="_blank" rel="noreferrer">Xem bản đồ <ArrowUpRight size={15} aria-hidden="true" /></a></div>
-            <div><h2>Khám phá</h2><Link to="/hotel">Về khách sạn</Link><Link to="/rooms">Hạng phòng</Link><Link to="/#trai-nghiem">Trải nghiệm</Link></div>
+            <div><h2>HotelHub Resort &amp; Spa</h2><p>{resort.address}</p><a href={resort.map} target="_blank" rel="noreferrer">Xem bản đồ <ArrowUpRight size={15} aria-hidden="true" /></a></div>
+            <div><h2>Khám phá</h2><Link to="/resort">Về resort</Link><Link to="/rooms">Hạng phòng</Link><Link to="/#trai-nghiem">Trải nghiệm</Link></div>
             <div><h2>Đặt phòng</h2><Link to="/booking"><CalendarDays size={17} /> Đặt phòng trực tuyến</Link><button type="button" onClick={() => setLookupOpen(true)}>Tra cứu đặt phòng</button><Link to="/account">Tài khoản của tôi</Link>{isAuthenticated ? <button type="button" onClick={signOut}>Đăng xuất</button> : <Link to="/register">Đăng ký tài khoản</Link>}</div>
-            <div><h2>Liên hệ</h2><a href={hotel.telephone}>{hotel.phone}</a><a href={`mailto:${hotel.email}`}>{hotel.email}</a></div>
+            <div><h2>Liên hệ</h2><a href={resort.telephone}>{resort.phone}</a><a href={`mailto:${resort.email}`}>{resort.email}</a></div>
           </div>
           <p className="site-footer__legal">© {new Date().getFullYear()} HotelHub Resort &amp; Spa</p>
         </div>

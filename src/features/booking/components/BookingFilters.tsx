@@ -30,7 +30,7 @@ export function BookingFilters({ categories, selected, onApply, descending, onSo
           </select>
         </label>
       </div>
-      <div className="booking-panel booking-filter-panel" id={id} hidden={!open}>
+      <div className="booking-panel booking-filter-panel" id={id} hidden={!open || categories.length === 0}>
         <div className="booking-filter-panel__head">
           <p>Để trống để xem tất cả hạng phòng.</p>
           <label className="booking-choice"><input type="checkbox" checked={all} ref={(element) => { if (element) element.indeterminate = !all && pending.length > 0; }} onChange={() => setPending(all ? [] : categories.map((item) => item.id))} /> Chọn tất cả</label>

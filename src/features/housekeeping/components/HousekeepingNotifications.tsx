@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
 import { getPendingCheckoutTasks, useHousekeepingTasks } from '../hooks/useHousekeepingTasks';
+import { lodgingKindLabel } from '../../property/constants/lodging';
 
 export function HousekeepingNotifications({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +42,10 @@ export function HousekeepingNotifications({ userId }: { userId: string }) {
           <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
             {pending.map(task => (
               <li key={task.taskId || task.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <span className="font-semibold">Phòng {task.roomNumber}{task.floor != null && ` · Tầng ${task.floor}`}</span>
+                <span className="font-semibold">
+                  {lodgingKindLabel(task.lodgingKind)} {task.roomNumber}
+                  {task.zoneName && ` · ${task.zoneName}`}{task.floor != null && ` · Tầng ${task.floor}`}
+                </span>
                 <span className="text-slate-600">{task.assignedStaffId ? 'Đã giao cho bạn' : 'Chờ nhận việc'}</span>
               </li>
             ))}

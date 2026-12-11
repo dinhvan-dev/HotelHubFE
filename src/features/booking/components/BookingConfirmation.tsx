@@ -29,7 +29,8 @@ export function BookingConfirmation({ booking, isStaff, paymentError, onRetry, o
         {booking.roomNumber && (
           <div><dt>Phòng đã đặt</dt><dd>Phòng {booking.roomNumber}</dd></div>
         )}
-        <div><dt>Nhận – trả phòng</dt><dd>{displayStayDay(booking.checkInDate)} – {displayStayDay(booking.checkOutDate)}</dd></div>
+        <div><dt>Nhận phòng dự kiến</dt><dd>{displayStayDay(booking.checkInDate)}{booking.expectedCheckInTime && ` · ${booking.expectedCheckInTime}`}</dd></div>
+        <div><dt>Trả phòng dự kiến</dt><dd>{displayStayDay(booking.checkOutDate)}{booking.expectedCheckOutTime && ` · ${booking.expectedCheckOutTime}`}</dd></div>
         {booking.totalNights ? <div><dt>Số đêm</dt><dd>{booking.totalNights}</dd></div> : null}
         {booking.totalRooms ? <div><dt>Số phòng</dt><dd>{booking.totalRooms}</dd></div> : null}
         <div><dt>Tổng tiền</dt><dd>{formatCurrency(booking.totalAmount)}</dd></div>

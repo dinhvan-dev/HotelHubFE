@@ -47,11 +47,23 @@ export function compareRoomNumbersNatural(a: string, b: string): number {
   return a.localeCompare(b, 'vi', { numeric: true, sensitivity: 'base' });
 }
 
+export function formatRoomFloor(floor: number | null | undefined): string {
+  return floor == null ? 'Không theo tầng' : `Tầng ${floor}`;
+}
+
+export function compareRoomFloors(a: number | null, b: number | null): number {
+  if (a === b) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a - b;
+}
+
 export function inferFloorPreference(
-  roomFloor: number,
-  allFloors: number[]
+  roomFloor: number | null,
+  allFloors: (number | null)[]
 ): 'ANY' | 'HIGH' | 'LOW' {
-  const uniqueFloors = Array.from(new Set(allFloors)).sort((a, b) => a - b);
+  if (roomFloor == null) return 'ANY';
+  const uniqueFloors = Array.from(new Set(allFloors.filter((floor) => floor != null))).sort((a, b) => a - b);
   if (uniqueFloors.length <= 1) {
     return roomFloor >= 3 ? 'HIGH' : 'ANY';
   }

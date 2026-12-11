@@ -31,6 +31,7 @@ export const housekeepingApi = {
     params?: {
       status?: string;
       floor?: number;
+      zoneId?: string;
     },
     config?: AxiosRequestConfig
   ): Promise<ApiResponse<HousekeepingTaskResponse[]>> => {

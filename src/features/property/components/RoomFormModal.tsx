@@ -11,6 +11,8 @@ import {
   type RoomViewType,
 } from '../../../constants/roomView';
 import type { RoomTypeResponse, CreateRoomRequest, RoomResponse } from '../types/room.types';
+import { useResortZones } from '../useResortZones';
+import { isWholeUnit, lodgingKindLabel } from '../constants/lodging';
 import { Hash, Layers, FileText, AlertCircle } from 'lucide-react';
 
 interface RoomFormModalProps {
@@ -33,7 +35,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
   const [roomNumber, setRoomNumber] = useState(initialData?.roomNumber || '');
-  const [floor, setFloor] = useState<number>(initialData?.floor ?? 1);
+  const [floor, setFloor] = useState(initialData ? String(initialData.floor ?? '') : '1');
+  const [zoneId, setZoneId] = useState(initialData?.zoneId ?? '');
   const [roomTypeId, setRoomTypeId] = useState(defaultRoomTypeId);
   const [viewType, setViewType] = useState<RoomViewType | ''>(initialData?.viewType || '');
   const [notes, setNotes] = useState(initialData?.note || '');
@@ -42,6 +45,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState('');
+  const zones = useResortZones();
 
   const isEditMode = Boolean(initialData);
   const isOccupied = initialData?.status === 'OCCUPIED';
@@ -49,7 +53,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   if (prevSyncKey !== syncKey) {
     setPrevSyncKey(syncKey);
     setRoomNumber(initialData?.roomNumber || '');
-    setFloor(initialData?.floor ?? 1);
+    setFloor(initialData ? String(initialData.floor ?? '') : '1');
+    setZoneId(initialData?.zoneId ?? '');
     setRoomTypeId(defaultRoomTypeId);
     setViewType(initialData?.viewType || '');
     setNotes(initialData?.note || '');
@@ -61,6 +66,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   const selectedRoomType = roomTypes.find(
     (rt) => (rt.id || rt.roomTypeId) === roomTypeId
   );
+  const selectedZone = zones.data?.find((zone) => zoneId ? zone.id === zoneId : zone.defaultZone);
+  const floorRequired = selectedZone?.kind === 'BUILDING';
   const inheritedCoverUrl =
     selectedRoomType?.coverImageUrl ||
     initialData?.roomTypeCoverImageUrl ||
@@ -71,14 +78,15 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || isUploading) return;
+    if (isLoading || isUploading || !selectedZone) return;
     setIsLoading(true);
     setError('');
     try {
       await onSubmit(
         {
           roomNumber: roomNumber.trim(),
-          floor: Number(floor),
+          floor: floor === '' ? null : Number(floor),
+          zoneId: selectedZone.id,
           roomTypeId,
           viewType: viewType || undefined,
           note: notes.trim() || undefined,
@@ -97,7 +105,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
 
   const roomTypeOptions = roomTypes.map((rt) => ({
     value: rt.id || rt.roomTypeId || '',
-    label: `${rt.name} (${rt.code}) - Tối đa ${rt.maxOccupancy} người`,
+    label: `${lodgingKindLabel(rt.lodgingKind)} · ${rt.name} (${rt.code})`,
   }));
 
   return (
@@ -106,7 +114,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
       onClose={() => {
         if (!isLoading && !isUploading) onClose();
       }}
-      title={isEditMode ? `Chỉnh Sửa Phòng ${initialData?.roomNumber}` : 'Thêm Phòng Vật Lý Mới'}
+      title={isEditMode ? `Chỉnh sửa ${initialData?.roomNumber}` : 'Thêm phòng hoặc căn'}
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -126,15 +134,31 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
-            label="Số phòng vật lý"
+            label="Mã phòng/căn"
             leftIcon={<Hash className="w-4 h-4" />}
             value={roomNumber}
             onChange={(e) => setRoomNumber(e.target.value)}
-            placeholder="Ví dụ: 101, 202, 505"
+            placeholder="Ví dụ 101 hoặc V-01"
             disabled={isOccupied}
             required
           />
 
+          <Select
+            label="Phân khu lưu trú"
+            value={selectedZone?.id ?? ''}
+            options={(zones.data ?? []).map((zone) => ({ value: zone.id, label: zone.name }))}
+            onChange={(event) => {
+              const nextZone = zones.data?.find((zone) => zone.id === event.target.value);
+              if (nextZone?.kind === 'STANDALONE' && floorRequired) setFloor('');
+              setZoneId(event.target.value);
+            }}
+            error={zones.isError ? 'Không tải được phân khu.' : undefined}
+            disabled={zones.isPending}
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
             label="Tầng"
             type="number"
@@ -142,21 +166,24 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
             max={150}
             leftIcon={<Layers className="w-4 h-4" />}
             value={floor}
-            onChange={(e) => setFloor(Number(e.target.value))}
+            onChange={(e) => setFloor(e.target.value)}
+            required={floorRequired}
+            helperText={!floorRequired && selectedZone ? 'Có thể để trống nếu căn độc lập.' : undefined}
+          />
+          <Select
+            label="Loại chỗ ở"
+            options={roomTypeOptions}
+            value={roomTypeId}
+            onChange={(e) => setRoomTypeId(e.target.value)}
+            disabled={isOccupied}
+            helperText={isWholeUnit(selectedRoomType?.lodgingKind)
+              ? `Một căn đặt nguyên căn · ${selectedRoomType?.bedroomCount ?? 1} phòng ngủ`
+              : undefined}
             required
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Select
-            label="Loại phòng"
-            options={roomTypeOptions}
-            value={roomTypeId}
-            onChange={(e) => setRoomTypeId(e.target.value)}
-            disabled={isOccupied}
-            required
-          />
-
           <Select
             label="Hướng nhìn riêng (View)"
             value={viewType}
@@ -171,15 +198,14 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
               ...ROOM_VIEW_OPTIONS,
             ]}
           />
+          <Input
+            label="Ghi chú"
+            leftIcon={<FileText className="w-4 h-4" />}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Ví dụ gần biển hoặc gần hồ bơi"
+          />
         </div>
-
-        <Input
-          label="Ghi chú tiện ích hoặc hướng phòng (Tùy chọn)"
-          leftIcon={<FileText className="w-4 h-4" />}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Ví dụ: View biển, ban công góc, gần thang máy..."
-        />
 
         <RoomImageManager
           coverLabel="Ảnh đại diện riêng của phòng (Tùy chọn)"
@@ -201,8 +227,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
           <Button type="button" variant="outline" onClick={onClose} disabled={isLoading || isUploading}>
             Hủy bỏ
           </Button>
-          <Button type="submit" variant="primary" isLoading={isLoading} disabled={isUploading}>
-            {isEditMode ? 'Lưu thay đổi' : 'Tạo phòng mới'}
+          <Button type="submit" variant="primary" isLoading={isLoading} disabled={isUploading || !selectedZone}>
+            {isEditMode ? 'Lưu thay đổi' : 'Tạo phòng/căn'}
           </Button>
         </div>
       </form>

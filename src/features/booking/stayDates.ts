@@ -1,5 +1,16 @@
 import { getTodayString } from '../../utils/formatDate';
 
+export const STANDARD_CHECK_IN_TIME = '14:00';
+export const STANDARD_CHECK_OUT_TIME = '12:00';
+
+export function validStayTime(time: string): boolean {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+}
+
+export function stayTime(value: string | null | undefined, fallback: string): string {
+  return value && validStayTime(value) ? value : fallback;
+}
+
 export function nextStayDay(date: string) {
   if (!isCalendarDay(date)) return '';
   const day = new Date(`${date}T00:00:00Z`);

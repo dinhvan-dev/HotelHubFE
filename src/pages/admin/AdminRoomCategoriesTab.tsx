@@ -112,7 +112,7 @@ export const AdminRoomCategoriesTab: React.FC<AdminRoomCategoriesTabProps> = ({
             Quản Lý Hạng Phòng (Room Categories)
           </h2>
           <p className="text-xs text-slate-500">
-            Phân cấp hạng phòng khách sạn (Standard, Superior, Deluxe, Suite...) làm cha cho các Loại phòng chi tiết
+            Nhóm các loại chỗ ở theo hạng Standard, Superior, Deluxe hoặc Suite
           </p>
         </div>
 

@@ -1,4 +1,4 @@
-export const hotel = {
+export const resort = {
   name: 'HotelHub Resort & Spa',
   phone: '1900 8888',
   telephone: 'tel:19008888',
@@ -19,5 +19,5 @@ export const resortImages = {
   spa: `${mediaRoot}spa.webp`,
   dining: `${mediaRoot}dining.webp`,
   shore: `${mediaRoot}shore.webp`,
-  hotel: `${mediaRoot}hotel.webp`,
+  overview: `${mediaRoot}hotel.webp`,
 };

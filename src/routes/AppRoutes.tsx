@@ -4,7 +4,7 @@ import { StaffManagementPage } from '../pages/StaffManagementPage';
 import { GuestAccountPage } from '../pages/GuestAccountPage';
 import { ACCESS, getRoleHome } from '../constants/access';
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { GuestLayout } from '../layouts/GuestLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { AuthLayout } from '../layouts/AuthLayout';
@@ -18,7 +18,7 @@ import { useAuthStore, selectUserRoles } from '../stores';
 // 1. PUBLIC & AUTH PAGES (Tải nhanh cho khách vãng lai)
 // =========================================================================
 import { HomePage } from '../pages/HomePage';
-import { HotelPage } from '../pages/HotelPage';
+import { ResortPage } from '../pages/ResortPage';
 import { RoomsPage } from '../pages/RoomsPage';
 import { RoomDetailPage } from '../pages/RoomDetailPage';
 import { BookingPage } from '../pages/BookingPage';
@@ -72,6 +72,7 @@ const DashboardIndexRedirect: React.FC = () => {
 };
 
 export const AppRoutes: React.FC = () => {
+  const { search, hash } = useLocation();
   const pageLoadingFallback = (
     <div className="min-h-[50vh] flex items-center justify-center">
       <LoadingSpinner size="lg" text="Đang tải dữ liệu phân hệ..." />
@@ -85,7 +86,8 @@ export const AppRoutes: React.FC = () => {
         <Route path="/" element={<RootIndexRoute />} />
         <Route path="/rooms" element={<RoomsPage />} />
         <Route path="/rooms/:roomTypeId" element={<RoomDetailPage />} />
-        <Route path="/hotel" element={<HotelPage />} />
+        <Route path="/resort" element={<ResortPage />} />
+        <Route path="/hotel" element={<Navigate to={{ pathname: '/resort', search, hash }} replace />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/account" element={<GuestAccountPage />} />
         </Route>

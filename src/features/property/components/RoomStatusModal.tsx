@@ -178,7 +178,7 @@ export const RoomStatusModal: React.FC<RoomStatusModalProps> = ({
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-3">
             <ShieldAlert className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
             <div>
-              <h4 className="font-bold text-rose-900 mb-1">Quy tắc an toàn khách sạn:</h4>
+              <h4 className="font-bold text-rose-900 mb-1">Quy tắc an toàn lưu trú</h4>
               <p className="leading-relaxed">
                 Phòng này hiện đang có khách lưu trú (**OCCUPIED**). Bạn không thể chuyển phòng này thành trống sạch một cách tùy tiện vì sẽ gây mất dữ liệu hóa đơn và nguy cơ Overbooking.
               </p>

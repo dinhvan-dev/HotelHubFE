@@ -33,6 +33,8 @@ export const API_ENDPOINTS = {
 
   // 3. Quản lý Thuộc tính & Phòng ốc (Property)
   PROPERTY: {
+    RESORT_ZONES: '/api/v1/resort-zones',
+    RESORT_ZONE_BY_ID: (id: string) => `/api/v1/resort-zones/${id}`,
     ROOM_CATEGORIES: '/api/v1/room-categories',
     ADMIN_ROOM_CATEGORIES: '/api/v1/room-categories/admin',
     ROOM_CATEGORY_BY_ID: (id: string) => `/api/v1/room-categories/${enc(id, 'roomCategoryId')}`,

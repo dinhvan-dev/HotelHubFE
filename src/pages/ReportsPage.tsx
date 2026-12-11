@@ -130,7 +130,7 @@ export const ReportsPage: React.FC = () => {
       <div className="print:hidden">
         <h1 className="text-2xl font-black text-slate-800">Báo Cáo & Thống Kê Doanh Thu</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Theo dõi các chỉ số quan trọng trong ngành khách sạn: ADR, RevPAR, Occupancy Rate & Phân bổ hạng phòng
+          Theo dõi các chỉ số quan trọng về doanh thu và lưu trú: ADR, RevPAR, Occupancy Rate & Phân bổ hạng phòng
         </p>
       </div>
 

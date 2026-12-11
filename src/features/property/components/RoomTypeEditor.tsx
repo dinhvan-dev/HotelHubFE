@@ -6,6 +6,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { RoomImageManager } from './RoomImageManager';
+import { LodgingTypeFields } from './LodgingTypeFields';
+import { readLodgingTypeFields } from '../constants/lodging';
 import { getErrorMessage } from '../../../utils/errorHandler';
 import {
   BED_CONFIGURATION_PRESETS,
@@ -73,6 +75,7 @@ export function RoomTypeEditor({ roomType }: { roomType?: RoomTypeResponse }) {
       name: String(form.get('name')).trim(),
       code: String(form.get('code')).trim().toUpperCase(),
       roomCategoryId: selectedCategoryId,
+      ...readLodgingTypeFields(form),
       bedConfiguration: String(form.get('bedConfiguration') || '').trim() || undefined,
       viewType: viewType || undefined,
       basePrice: Number(form.get('price')),
@@ -175,6 +178,7 @@ export function RoomTypeEditor({ roomType }: { roomType?: RoomTypeResponse }) {
                 maxLength={100}
               />
             </div>
+            <LodgingTypeFields roomType={roomType} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Input

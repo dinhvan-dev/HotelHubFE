@@ -4,11 +4,15 @@ import { RoomTypeEditor } from '../features/property/components/RoomTypeEditor';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { propertyApi } from '../features/property/services/propertyApi';
 import { RoomFormModal } from '../features/property/components/RoomFormModal';
+import { ResortZonesPanel } from '../features/property/components/ResortZonesPanel';
+import { useResortZones } from '../features/property/useResortZones';
+import { lodgingKindLabel } from '../features/property/constants/lodging';
 import { RoomGalleryViewer } from '../features/property/components/RoomGalleryViewer';
 import type { RoomResponse, CreateRoomRequest } from '../features/property/types/room.types';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
+import { Select } from '../components/ui/Select';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -17,7 +21,9 @@ import {
   ROOM_VIEW_BADGE_STYLES,
   ROOM_VIEW_LABELS,
   ROOM_VIEW_OPTIONS,
+  compareRoomFloors,
   compareRoomNumbersNatural,
+  formatRoomFloor,
 } from '../constants/roomView';
 import { useDocumentTitle } from '../hooks';
 import {
@@ -38,6 +44,8 @@ export function PropertyManagementPage() {
   useDocumentTitle('Quản lý phòng & Hạng phòng');
   const client = useQueryClient();
   const [page, setPage] = useState(0);
+  const [zoneFilter, setZoneFilter] = useState('');
+  const zones = useResortZones();
   const [search, setSearch] = useState('');
   const [viewFilter, setViewFilter] = useState<string>('ALL');
   const [edit, setEdit] = useState<RoomResponse | null | undefined>(undefined);
@@ -45,9 +53,9 @@ export function PropertyManagementPage() {
   const [message, setMessage] = useState('');
 
   const rooms = useQuery({
-    queryKey: ['managedRooms', page],
+    queryKey: ['managedRooms', page, zoneFilter],
     queryFn: async () => {
-      const res = await propertyApi.searchRooms({ page, size: 20 });
+      const res = await propertyApi.searchRooms({ page, size: 20, zoneId: zoneFilter || undefined });
       if (!res.success) throw new Error(res.message);
       return res.data;
     },
@@ -114,7 +122,7 @@ export function PropertyManagementPage() {
       return true;
     })
     .sort((a, b) =>
-      a.floor !== b.floor ? a.floor - b.floor : compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
+      compareRoomFloors(a.floor, b.floor) || compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
     );
 
   return (
@@ -128,7 +136,7 @@ export function PropertyManagementPage() {
           </div>
           <h1 className="text-2xl font-black text-slate-800 tracking-tight">Phòng & Hạng Phòng</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Quản lý sơ đồ tầng, danh mục phòng vật lý và thiết lập cấu hình hạng phòng khách sạn.
+            Quản lý phân khu lưu trú, phòng vật lý và danh mục hạng phòng.
           </p>
         </div>
 
@@ -162,6 +170,8 @@ export function PropertyManagementPage() {
           </button>
         </div>
       )}
+
+      <ResortZonesPanel />
 
       {/* 1.5. Khối Quản lý Hạng Phòng (Room Categories) */}
       <section className="space-y-4">
@@ -331,6 +341,20 @@ export function PropertyManagementPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="w-full sm:w-48">
+              <Select
+                aria-label="Lọc theo phân khu"
+                value={zoneFilter}
+                onChange={(event) => {
+                  setZoneFilter(event.target.value);
+                  setPage(0);
+                }}
+                options={[
+                  { value: '', label: 'Tất cả phân khu' },
+                  ...(zones.data ?? []).map((zone) => ({ value: zone.id, label: zone.name })),
+                ]}
+              />
+            </div>
             <select
               value={viewFilter}
               onChange={(e) => setViewFilter(e.target.value)}
@@ -374,7 +398,7 @@ export function PropertyManagementPage() {
             <BedDouble className="w-10 h-10 mx-auto text-slate-300" />
             <p className="font-semibold text-slate-600 text-sm">Không tìm thấy phòng phù hợp</p>
             <p className="text-xs text-slate-400">
-              {search ? 'Thử thay đổi từ khóa tìm kiếm.' : 'Chưa có phòng nào được tạo trên hệ thống.'}
+              {search || zoneFilter ? 'Thử thay đổi bộ lọc.' : 'Chưa có phòng nào được tạo trên hệ thống.'}
             </p>
           </div>
         ) : (
@@ -440,7 +464,7 @@ export function PropertyManagementPage() {
                         <StatusBadge status={room.status} />
                       </div>
                       <p className="text-xs text-slate-500">
-                        Tầng <span className="font-semibold text-slate-700">{room.floor}</span> ·{' '}
+                        <span className="font-semibold text-slate-700">{lodgingKindLabel(room.lodgingKind)} · {room.zoneName} · {formatRoomFloor(room.floor)}</span> ·{' '}
                         <span className="font-medium text-slate-700">{room.roomTypeName || 'Chưa gán loại'}</span>
                       </p>
                       {(() => {

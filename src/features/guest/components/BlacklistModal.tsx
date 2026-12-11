@@ -84,7 +84,7 @@ export const BlacklistModal: React.FC<BlacklistModalProps> = ({
             <div className="space-y-1">
               <p className="font-bold">Xác nhận phục hồi trạng thái khách hàng:</p>
               <p className="text-emerald-800">
-                Khách hàng <strong>{guest.fullName}</strong> sẽ được gỡ khỏi danh sách đen và có thể đặt phòng, nhận phòng bình thường tại khách sạn.
+                Khách hàng <strong>{guest.fullName}</strong> sẽ được gỡ khỏi danh sách đen và có thể đặt phòng, nhận phòng bình thường tại resort.
               </p>
             </div>
           </div>

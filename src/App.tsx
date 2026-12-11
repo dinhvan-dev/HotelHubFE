@@ -5,7 +5,7 @@ import { AppRoutes } from './routes/AppRoutes';
 import { ErrorBoundary, ScrollToTop, SessionExpiredModal } from './components/common';
 
 /**
- * Cấu hình QueryClient chuẩn hóa cho nghiệp vụ Khách sạn (HotelHub PMS):
+ * Cấu hình QueryClient chuẩn hóa cho HotelHub PMS:
  * 1. Smart Retry: Không tự động retry đối với mã lỗi 4xx (401, 403, 404, 422).
  * 2. Cân bằng staleTime (30 giây) và gcTime (10 phút) để giải phóng RAM cho thiết bị buồng phòng.
  * 3. Bắt lỗi tập trung (Global Cache Error Logger).

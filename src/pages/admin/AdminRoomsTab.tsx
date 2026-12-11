@@ -12,7 +12,9 @@ import {
   ROOM_VIEW_BADGE_STYLES,
   ROOM_VIEW_LABELS,
   ROOM_VIEW_OPTIONS,
+  compareRoomFloors,
   compareRoomNumbersNatural,
+  formatRoomFloor,
 } from '../../constants/roomView';
 import { collectUniqueImages, resolveMediaUrl } from '../../utils/mediaUrl';
 import { getErrorMessage } from '../../utils/errorHandler';
@@ -21,6 +23,8 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Modal } from '../../components/ui/Modal';
 import { RoomFormModal } from '../../features/property/components/RoomFormModal';
+import { useResortZones } from '../../features/property/useResortZones';
+import { lodgingKindLabel } from '../../features/property/constants/lodging';
 import { RoomGalleryViewer } from '../../features/property/components/RoomGalleryViewer';
 import {
   Table,
@@ -52,6 +56,8 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
   const [previewRoom, setPreviewRoom] = useState<RoomResponse | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<RoomResponse | null>(null);
   const [roomFloorFilter, setRoomFloorFilter] = useState<number | 'ALL'>('ALL');
+  const [zoneFilter, setZoneFilter] = useState('');
+  const zones = useResortZones();
   const [roomTypeFilter, setRoomTypeFilter] = useState<string>('ALL');
   const [roomViewFilter, setRoomViewFilter] = useState<string>('ALL');
   const [roomStatusFilter, setRoomStatusFilter] = useState<string>('ALL');
@@ -72,12 +78,14 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
   const allRooms: RoomResponse[] = (floorPlanRes?.data || [])
     .flatMap((fl) => fl.rooms || [])
     .sort((a, b) =>
-      a.floor !== b.floor ? a.floor - b.floor : compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
+      compareRoomFloors(a.floor, b.floor) || compareRoomNumbersNatural(a.roomNumber, b.roomNumber)
     );
-  const availableRoomFloors = Array.from(new Set(allRooms.map((r) => r.floor))).sort((a, b) => a - b);
+  const availableRoomFloors = Array.from(new Set(allRooms.map((r) => r.floor).filter((floor) => floor != null)))
+    .sort((a, b) => a - b);
 
   const keywordLower = roomKeyword.trim().toLocaleLowerCase('vi');
   const filteredRooms = allRooms.filter((r) => {
+    if (zoneFilter && r.zoneId !== zoneFilter) return false;
     if (roomFloorFilter !== 'ALL' && r.floor !== roomFloorFilter) return false;
     if (roomTypeFilter !== 'ALL' && r.roomTypeId !== roomTypeFilter) return false;
     const effectiveView = r.effectiveViewType || r.viewType || r.roomTypeViewType;
@@ -145,7 +153,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
       } else if (roomModal === 'delete') {
         const res = await propertyApi.deleteRoom(selectedRoom.id);
         if (!res.success) throw new Error(res.message || 'Không thể xóa phòng này.');
-        onNotice(`Đã xóa phòng ${selectedRoom.roomNumber} khỏi sơ đồ khách sạn.`);
+        onNotice(`Đã xóa phòng ${selectedRoom.roomNumber} khỏi sơ đồ resort.`);
       }
 
       setRoomModal(null);
@@ -199,7 +207,18 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
             />
           </div>
 
-          {/* Lọc theo tầng */}
+          <div className="w-full sm:w-52">
+            <Select
+              aria-label="Lọc theo phân khu"
+              value={zoneFilter}
+              onChange={(event) => setZoneFilter(event.target.value)}
+              options={[
+                { value: '', label: 'Tất cả phân khu' },
+                ...(zones.data ?? []).map((zone) => ({ value: zone.id, label: zone.name })),
+              ]}
+              className="text-xs h-10 font-bold"
+            />
+          </div>
           <div className="w-full sm:w-32">
             <Select
               value={roomFloorFilter}
@@ -279,15 +298,15 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         {roomsLoading ? (
           <div className="p-12 text-center text-slate-400 text-sm">
-            Đang tải danh sách phòng từ sơ đồ khách sạn...
+            Đang tải danh sách phòng và căn từ sơ đồ resort...
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Ảnh & Số phòng</TableHead>
-                <TableHead>Tầng & Hướng nhìn</TableHead>
-                <TableHead>Loại phòng</TableHead>
+                <TableHead>Phân khu, tầng & hướng nhìn</TableHead>
+                <TableHead>Loại chỗ ở</TableHead>
                 <TableHead>Trạng thái vận hành</TableHead>
                 <TableHead>Ghi chú kỹ thuật</TableHead>
                 <TableHead className="text-right">Thao tác</TableHead>
@@ -357,7 +376,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         <span className="font-bold text-xs text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
-                          Tầng {room.floor}
+                          {room.zoneName} · {formatRoomFloor(room.floor)}
                         </span>
                         {(() => {
                           const effView = room.effectiveViewType || room.viewType || room.roomTypeViewType;
@@ -381,6 +400,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
                     <TableCell>
                       <p className="font-bold text-slate-900 text-xs">
                         {room.roomTypeName || 'Tiêu chuẩn'}
+                        <span className="block text-xs text-slate-500">{lodgingKindLabel(room.lodgingKind)}</span>
                       </p>
                       <span className="text-[10px] font-mono text-slate-400">
                         {room.roomTypeCode || 'STD'}
@@ -519,7 +539,7 @@ export const AdminRoomsTab: React.FC<AdminRoomsTabProps> = ({
             />
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
               <span>
-                Tầng <strong>{previewRoom.floor}</strong> · Ghi chú:{' '}
+                <strong>{previewRoom.zoneName} · {formatRoomFloor(previewRoom.floor)}</strong> · Ghi chú:{' '}
                 <span className="italic">{previewRoom.note || 'Không có'}</span>
               </span>
               <Button

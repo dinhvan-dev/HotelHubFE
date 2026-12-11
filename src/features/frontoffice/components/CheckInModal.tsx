@@ -11,7 +11,8 @@ import type {
 import { bookingApi } from '../../booking/services/bookingApi';
 import { frontofficeApi } from '../services/frontofficeApi';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { formatRoomViewLabel } from '../../../constants/roomView';
+import { formatRoomFloor, formatRoomViewLabel } from '../../../constants/roomView';
+import { lodgingKindLabel } from '../../property/constants/lodging';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
 import { isValidCitizenId, isValidPassport, isValidPhone } from '../../../utils/validationHelper';
@@ -536,7 +537,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                                     </strong>
                                     {item.currentAssignedRoomNumber && (
                                       <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[10px]">
-                                        Khách đã chọn Phòng {item.currentAssignedRoomNumber}
+                                        Khách đã chọn {item.currentAssignedRoomNumber}
                                       </span>
                                     )}
                                   </div>
@@ -549,6 +550,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                                 </div>
 
                                 <select
+                                  aria-label={`Chọn phòng/căn cho ${item.roomTypeName || item.bookingItemId}`}
                                   value={currentVal}
                                   onChange={(e) =>
                                     setSelectedRoomsByItem((prev) => ({
@@ -558,15 +560,17 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                                   }
                                   className="px-3 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[180px]"
                                 >
-                                  <option value="">-- Chọn số phòng sạch --</option>
+                                  <option value="">Chọn phòng/căn trống sạch</option>
                                   {item.candidateRooms.map((cand) => {
                                     const candView = formatRoomViewLabel(
                                       cand.effectiveViewType || cand.viewType || cand.roomTypeViewType
                                     );
+                                    const description = [`${lodgingKindLabel(cand.lodgingKind)} ${cand.roomNumber}`,
+                                      cand.zoneName, cand.floor != null ? formatRoomFloor(cand.floor) : undefined,
+                                      candView].filter(Boolean).join(' · ');
                                     return (
                                       <option key={cand.id} value={cand.id}>
-                                        Phòng {cand.roomNumber} (Tầng {cand.floor}
-                                        {candView ? ` · ${candView}` : ''})
+                                        {description}
                                         {item.suggestedRoom?.id === cand.id ? ' ★ Gợi ý' : ''}
                                       </option>
                                     );

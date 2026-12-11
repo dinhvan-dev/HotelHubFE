@@ -4,7 +4,8 @@ import { usePermission } from '../hooks/usePermission';
 import { useQuery } from '@tanstack/react-query';
 import { housekeepingApi } from '../features/housekeeping/services/housekeepingApi';
 import { getPendingCheckoutTasks, useHousekeepingTasks } from '../features/housekeeping/hooks/useHousekeepingTasks';
-import { TaskListByFloor } from '../features/housekeeping/components/TaskListByFloor';
+import { TaskListByZone } from '../features/housekeeping/components/TaskListByZone';
+import { lodgingKindLabel } from '../features/property/constants/lodging';
 import { TaskDetails } from '../features/housekeeping/components/TaskDetails';
 import { MinibarChecklist } from '../features/housekeeping/components/MinibarChecklist';
 import { CompleteCleaningForm } from '../features/housekeeping/components/CompleteCleaningForm';
@@ -23,7 +24,6 @@ import {
   CheckCircle2,
   Flame,
   BarChart3,
-  Layers,
   Sparkles,
   ChevronDown,
   ChevronUp,
@@ -37,7 +37,7 @@ export const HousekeepingPage: React.FC = () => {
   useDocumentTitle('Công Việc Buồng Phòng & Minibar');
 
   const user = useAuthStore((s) => s.user);
-  const { can, isHousekeeper } = usePermission();
+  const { can, isHousekeeper, canCleanRooms } = usePermission();
   const canDispatch = can('createCleaningTask');
   const staffName = user?.fullName || user?.username || 'Nhân viên';
 
@@ -53,6 +53,7 @@ export const HousekeepingPage: React.FC = () => {
 
   // Bộ lọc
   const [keyword, setKeyword] = useState('');
+  const [zoneId, setZoneId] = useState('');
   const [selectedFloor, setSelectedFloor] = useState<number | 'ALL'>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedPriority, setSelectedPriority] = useState<string>('ALL');
@@ -66,9 +67,11 @@ export const HousekeepingPage: React.FC = () => {
   } = useHousekeepingTasks(user?.id, !isHousekeeper);
 
   const rawTasks = useMemo(() => tasksRes?.data || [], [tasksRes?.data]);
-  const pendingCheckouts = isHousekeeper ? getPendingCheckoutTasks(rawTasks, user?.id) : [];
-  const roomTasks = useMemo(() => rawTasks.filter(task => !!task.roomNumber), [rawTasks]);
-  const unlinkedTasks = rawTasks.filter(task => !task.roomNumber &&
+  const scopedTasks = useMemo(() => zoneId ? rawTasks.filter((task) => task.zoneId === zoneId) : rawTasks,
+    [rawTasks, zoneId]);
+  const pendingCheckouts = isHousekeeper ? getPendingCheckoutTasks(scopedTasks, user?.id) : [];
+  const roomTasks = useMemo(() => scopedTasks.filter(task => !!task.roomNumber), [scopedTasks]);
+  const unlinkedTasks = scopedTasks.filter(task => !task.roomNumber &&
     (!onlyMine || (!!user?.id && task.assignedStaffId === user.id)));
   const cleaningSummary = useQuery({ queryKey: ['cleaningSummary'], queryFn: async () => {
     const result = await housekeepingApi.getCleaningSummary();
@@ -136,6 +139,7 @@ export const HousekeepingPage: React.FC = () => {
   }, [roomTasks, keyword, selectedFloor, selectedStatus, selectedPriority, onlyMine, user]);
 
   function openTaskDialog(action: TaskAction, task: HousekeepingTaskResponse) {
+    if (!canCleanRooms) return;
     setTaskDialog({ action, task });
     setActionError('');
     setSuccessMsg('');
@@ -164,7 +168,7 @@ export const HousekeepingPage: React.FC = () => {
 
   const handleStart = async () => {
     const id = activeTask?.taskId || activeTask?.id;
-    if (!activeTask || !id || isSubmitting) return;
+    if (!canCleanRooms || !activeTask || !id || isSubmitting) return;
     setIsSubmitting(true);
     setActionError('');
     try {
@@ -186,7 +190,7 @@ export const HousekeepingPage: React.FC = () => {
 
   const handleComplete = async (request: CompleteTaskRequest) => {
     const id = activeTask?.taskId || activeTask?.id;
-    if (!activeTask || !id || isSubmitting) return;
+    if (!canCleanRooms || !activeTask || !id || isSubmitting) return;
     setIsSubmitting(true);
     setActionError('');
     try {
@@ -262,8 +266,8 @@ export const HousekeepingPage: React.FC = () => {
       {pendingCheckouts.length > 0 && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
           <div className="min-w-0">
-            <h2 className="font-semibold">{pendingCheckouts.length} phòng trả chờ dọn</h2>
-            <p className="text-sm">Phòng {pendingCheckouts.map(task => task.roomNumber).join(', ')}</p>
+            <h2 className="font-semibold">{pendingCheckouts.length} phòng/căn đã trả đang chờ dọn</h2>
+            <p className="text-sm">{pendingCheckouts.map(task => `${lodgingKindLabel(task.lodgingKind)} ${task.roomNumber}`).join(', ')}</p>
           </div>
           <Button size="sm" variant="secondary" onClick={showWaitingRooms}>Xem việc chờ dọn</Button>
         </section>
@@ -301,7 +305,7 @@ export const HousekeepingPage: React.FC = () => {
                   onClick={() => setKeyword(t.roomNumber ?? '')}
                   className="px-3 py-1 bg-rose-600 text-white text-xs font-black rounded-lg shadow-xs hover:bg-rose-700 active:scale-95 transition-all flex items-center gap-1"
                 >
-                  <Flame className="w-3 h-3 fill-current" /> Phòng {t.roomNumber}
+                  <Flame className="w-3 h-3 fill-current" /> {lodgingKindLabel(t.lodgingKind)} {t.roomNumber}
                 </button>
               ))}
             </div>
@@ -388,54 +392,20 @@ export const HousekeepingPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 3. Dải chọn Tầng cuộn ngang (Quick Floor Pills) */}
-      {availableFloors.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-thin">
-          <span className="text-xs font-bold text-slate-400 shrink-0 flex items-center gap-1 pl-1">
-            <Layers className="w-3.5 h-3.5" /> Tầng:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedFloor('ALL')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
-              selectedFloor === 'ALL'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            Tất cả tầng
-          </button>
-          {availableFloors.map((fl) => {
-            const countInFloor = roomTasks.filter((t) => t.floor === fl).length;
-            return (
-              <button
-                key={fl}
-                type="button"
-                onClick={() => setSelectedFloor(fl)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
-                  selectedFloor === fl
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                Tầng {fl} ({countInFloor})
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* 4. Thống Kê Năng Suất (Hiển thị desktop hoặc khi mở rộng trên mobile) */}
       <div className={`${showMetricsMobile ? 'block' : 'hidden md:block'} transition-all`}>
         <HousekeepingMetrics tasks={roomTasks} />
         {cleaningSummary.data && <p className="mt-3 text-sm text-slate-600">
-          {cleaningSummary.data.vacantCleanRooms} phòng sạch · {cleaningSummary.data.vacantDirtyRooms} phòng chờ dọn · {cleaningSummary.data.cleaningRooms} phòng đang dọn · {cleaningSummary.data.completedTasksToday} lượt dọn hoặc kiểm tra vệ sinh hoàn tất hôm nay.
+          Toàn khu nghỉ dưỡng có {cleaningSummary.data.vacantCleanRooms} phòng/căn sạch · {cleaningSummary.data.vacantDirtyRooms} chờ dọn · {cleaningSummary.data.cleaningRooms} đang dọn · {cleaningSummary.data.completedTasksToday} lượt dọn hoặc kiểm tra vệ sinh hoàn tất hôm nay.
         </p>}
       </div>
 
       {/* 5. Thanh Tìm Kiếm Số Phòng */}
-      {canDispatch && <CreateCleaningTask />}
+      {canDispatch && <CreateCleaningTask initialZoneId={zoneId} />}
       <TaskFilterBar
+        zoneId={zoneId}
+        onZoneChange={(id) => { setZoneId(id); setSelectedFloor('ALL'); }}
         keyword={keyword}
         onKeywordChange={setKeyword}
         selectedFloor={selectedFloor}
@@ -451,7 +421,6 @@ export const HousekeepingPage: React.FC = () => {
         <span className="text-sm font-semibold">Chỉ hiện công việc được giao cho tôi</span>
       </label>
 
-      {/* 6. Danh Sách Nhiệm Vụ Gom Nhóm Theo Tầng */}
       {isLoading ? (
         <LoadingSpinner text="Đang tải danh sách công việc buồng phòng..." />
       ) : isError && !tasksRes ? (
@@ -459,7 +428,7 @@ export const HousekeepingPage: React.FC = () => {
       ) : (
         <>
           {isError && <p role="status" className="text-sm text-amber-800">Chưa cập nhật được công việc. Đang hiển thị dữ liệu lần tải gần nhất.</p>}
-          <TaskListByFloor
+          <TaskListByZone
             tasks={filteredTasks}
             isLoading={isSubmitting}
             onStartCleaning={task => openTaskDialog('start', task)}
@@ -495,7 +464,7 @@ export const HousekeepingPage: React.FC = () => {
         </section>
       )}
 
-      {activeTask && (
+      {canCleanRooms && activeTask && (
         <Modal
           isOpen={true}
           onClose={() => {
@@ -505,7 +474,7 @@ export const HousekeepingPage: React.FC = () => {
             ? (isClaiming ? 'Xác nhận nhận việc' : 'Xác nhận bắt đầu')
             : activeTask.taskType === 'MINIBAR_CHECK' ? 'Kiểm minibar'
               : activeTask.taskType === 'INSPECTION' ? 'Kết quả kiểm tra vệ sinh'
-                : 'Xác nhận dọn xong'} · Phòng ${activeTask.roomNumber}`}
+                : 'Xác nhận dọn xong'} · ${lodgingKindLabel(activeTask.lodgingKind)} ${activeTask.roomNumber}`}
           maxWidth="md"
         >
           {actionError && <p role="alert" className="text-rose-700 text-xs mb-3 font-semibold">{actionError}</p>}

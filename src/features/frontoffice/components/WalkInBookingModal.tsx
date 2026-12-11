@@ -22,7 +22,7 @@ import { guestApi } from '../../guest/services/guestApi';
 import { frontofficeApi } from '../services/frontofficeApi';
 import type { AvailableRoomOption, BookingDetailResponse, RoomAvailabilityResponse } from '../../booking/types/booking.types';
 import type { GuestResponse } from '../../guest/types/guest.types';
-import { formatRoomViewLabel } from '../../../constants/roomView';
+import { formatRoomFloor, formatRoomViewLabel } from '../../../constants/roomView';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { calculateNights, formatDate, formatDateForApi, getTodayString, getTomorrowString } from '../../../utils/formatDate';
 import { getErrorMessage } from '../../../utils/errorHandler';
@@ -37,7 +37,7 @@ interface PickedRoom {
   maxOccupancy: number;
   roomId: string;
   roomNumber: string;
-  floor: number;
+  floor: number | null;
   viewType?: AvailableRoomOption['viewType'];
   adults: number;
   children: number;
@@ -574,7 +574,7 @@ export const WalkInBookingModal: React.FC<WalkInBookingModalProps> = ({
                                   isPicked ? 'text-white/90' : 'text-slate-500'
                                 }`}
                               >
-                                T{opt.floor}
+                                {formatRoomFloor(opt.floor)}
                                 {viewLabel ? ` · ${viewLabel}` : ''}
                               </span>
                               {!opt.available ? (
@@ -618,7 +618,7 @@ export const WalkInBookingModal: React.FC<WalkInBookingModalProps> = ({
                       </span>
                       <span className="font-semibold text-slate-800">{item.roomTypeName}</span>
                       <span className="text-slate-500 ml-1.5">
-                        (Tầng {item.floor}
+                        ({formatRoomFloor(item.floor)}
                         {formatRoomViewLabel(item.viewType)
                           ? ` · ${formatRoomViewLabel(item.viewType)}`
                           : ''}
