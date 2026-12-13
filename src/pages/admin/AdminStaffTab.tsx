@@ -483,7 +483,7 @@ export const AdminStaffTab: React.FC<AdminStaffTabProps> = ({ onNotice, onError 
                   required
                   autoComplete="off"
                 />
-                <Input name="email" label="Địa chỉ Email" type="email" placeholder="an.nguyen@hotelhub.com" required />
+                <Input name="email" label="Địa chỉ Email" type="email" placeholder="an.nguyen@resort.example" required />
                 <Input name="phoneNumber" label="Số điện thoại" type="tel" placeholder="0901234567" />
                 <Input
                   name="password"

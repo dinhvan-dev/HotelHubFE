@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCheckInExpired } from './useCheckInExpired';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { bookingApi } from '../services/bookingApi';
@@ -24,19 +26,34 @@ export const CancelBookingModal: React.FC<CancelBookingModalProps> = ({
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [nowMs] = useState(() => Date.now());
+  const client = useQueryClient();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isOpen || !booking) return;
+    const refresh = () => setNowMs(Date.now());
+    const first = window.setTimeout(refresh, 0);
+    const timer = window.setInterval(refresh, 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [isOpen, booking]);
 
+  const expired = useCheckInExpired(booking, isOpen);
   if (!booking) return null;
 
+  if (expired) return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Đã quá hạn nhận phòng" maxWidth="md">
+      <p>Đơn {booking.bookingCode} đã quá hạn nhận phòng. Khoản đã thanh toán không được hoàn lại.</p>
+    </Modal>
+  );
+
   const paidAmount = Number(booking.paidAmount ?? 0);
-  const checkInCutoffMs = booking.checkInDate
-    ? Date.parse(`${String(booking.checkInDate).slice(0, 10)}T14:00:00+07:00`)
-    : Number.NaN;
-  const hoursUntilCheckIn = Number.isFinite(checkInCutoffMs)
-    ? (checkInCutoffMs - nowMs) / (1000 * 60 * 60)
-    : 48;
-  const refundRate = hoursUntilCheckIn >= 24 ? 1 : 0.5;
-  const expectedWalletRefund = paidAmount > 0 ? Math.round(paidAmount * refundRate) : 0;
+  const cutoff = Date.parse(booking.freeCancellationUntil ?? '');
+  const late = nowMs > cutoff;
+  const fee = late ? Math.min(paidAmount, Number(booking.lateCancellationFee)) : 0;
+  const expectedWalletRefund = Math.max(0, paidAmount - fee);
+  const ready = Number.isFinite(cutoff) && Number.isFinite(expectedWalletRefund);
+  const cutoffText = ready ? new Date(cutoff).toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
+  }) : '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,9 +72,10 @@ export const CancelBookingModal: React.FC<CancelBookingModalProps> = ({
       const bookingId = booking.id || booking.bookingId || '';
       const res =
         mode === 'guest'
-          ? await bookingApi.cancelMyBooking(bookingId, reason.trim())
-          : await bookingApi.cancelBooking(bookingId, reason.trim());
+          ? await bookingApi.cancelMyBooking(bookingId, reason.trim(), expectedWalletRefund)
+          : await bookingApi.cancelBooking(bookingId, reason.trim(), expectedWalletRefund);
       if (res.success) {
+        void client.invalidateQueries({ queryKey: ['myBookings'] });
         setReason('');
         onSuccess(res.data);
         onClose();
@@ -80,50 +98,20 @@ export const CancelBookingModal: React.FC<CancelBookingModalProps> = ({
       maxWidth="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Dự kiến hoàn tiền tự động vào Ví HotelHub */}
-        {paidAmount > 0 ? (
-          <div
-            className={`p-4 rounded-xl border flex items-start gap-3 text-xs ${
-              refundRate === 1
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                : 'bg-amber-50 border-amber-300 text-amber-900'
-            }`}
-          >
-            <Wallet
-              className={`w-5 h-5 shrink-0 mt-0.5 ${
-                refundRate === 1 ? 'text-emerald-600' : 'text-amber-600'
-              }`}
-            />
-            <div className="space-y-1">
-              <p className="font-bold">
-                Hoàn tiền tự động vào Ví HotelHub ({refundRate === 1 ? '100%' : '50%'}):
-              </p>
-              <p>
-                Đơn đã thanh toán <strong>{formatCurrency(paidAmount)}</strong>.{' '}
-                {refundRate === 1 ? (
-                  <>
-                    Do hủy trước 14:00 ngày nhận phòng từ 24 giờ trở lên, hệ thống sẽ hoàn ngay{' '}
-                    <strong>{formatCurrency(expectedWalletRefund)}</strong> vào Ví HotelHub của khách.
-                  </>
-                ) : (
-                  <>
-                    Do hủy sát giờ nhận phòng (dưới 24 giờ), hệ thống sẽ hoàn ngay 50% tương đương{' '}
-                    <strong>{formatCurrency(expectedWalletRefund)}</strong> vào Ví HotelHub của khách.
-                  </>
-                )}
-              </p>
-            </div>
+        {/* Dự kiến hoàn tiền tự động vào Ví Resort */}
+        {!ready ? (
+          <p role="alert">Chưa xác định được số tiền hoàn. Vui lòng tải lại đơn trước khi hủy.</p>
+        ) : paidAmount > 0 ? (
+          <div aria-live="polite" className={`rounded-xl border p-4 text-sm space-y-2 ${late
+            ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-emerald-50 border-emerald-300 text-emerald-950'}`}>
+            <p className="flex items-center gap-2 font-bold"><Wallet size={18} /> Hoàn vào Ví Resort</p>
+            <p>Hủy chậm nhất lúc {cutoffText} (giờ Việt Nam) được hoàn đủ. Sau mốc này, phí hủy bằng 30% giá một đêm của các phòng trong đơn.</p>
+            <div className="flex justify-between"><span>Đã thanh toán</span><strong>{formatCurrency(paidAmount)}</strong></div>
+            <div className="flex justify-between"><span>Phí hủy giữ lại</span><strong>{formatCurrency(fee)}</strong></div>
+            <div className="flex justify-between border-t pt-2"><span>Số tiền được hoàn</span><strong>{formatCurrency(expectedWalletRefund)}</strong></div>
           </div>
         ) : (
-          <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3 text-amber-900 text-xs">
-            <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold">Lưu ý khi hủy đơn đặt phòng:</p>
-              <p className="text-amber-800">
-                Khi xác nhận hủy, phòng sẽ được giải phóng ngay cho hệ thống. Đơn này chưa ghi nhận khoản tiền thực nộp nên không phát sinh giao dịch hoàn tiền vào Ví.
-              </p>
-            </div>
-          </div>
+          <p className="flex gap-2 text-sm"><ShieldAlert size={18} /> Đơn chưa thanh toán nên không phát sinh khoản hoàn tiền.</p>
         )}
 
         {error && (
@@ -154,7 +142,7 @@ export const CancelBookingModal: React.FC<CancelBookingModalProps> = ({
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Quay lại
           </Button>
-          <Button type="submit" variant="danger" isLoading={isSubmitting}>
+          <Button type="submit" variant="danger" disabled={!ready} isLoading={isSubmitting}>
             Xác nhận Hủy Đơn
           </Button>
         </div>

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, Hotel, Menu, Search, UserRound, X } from 'lucide-react';
+import { CheckInNotifications } from '../features/booking/components/CheckInNotifications';
 import { BookingLookupModal } from '../features/booking/components/BookingLookupModal';
+import { GuestAssistant } from '../features/assistant/GuestAssistant';
 import { selectIsAuthenticated, useAuthStore } from '../stores';
 import { resort } from '../constants/hospitality';
 
@@ -13,9 +15,9 @@ const navigation = [
 
 export function HotelBrand() {
   return (
-    <Link to="/" className="hotel-brand" aria-label="HotelHub – Trang chủ">
+    <Link to="/" className="hotel-brand" aria-label="Resort – Trang chủ">
       <Hotel size={29} strokeWidth={1.35} aria-hidden="true" />
-      <span><strong>HotelHub</strong><small>Resort &amp; Spa</small></span>
+      <span><strong>Resort</strong></span>
     </Link>
   );
 }
@@ -27,6 +29,7 @@ export function GuestLayout() {
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [lookupOpen, setLookupOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const userId = useAuthStore(state => state.user?.id);
   const isAuthenticated = useAuthStore(selectIsAuthenticated);
   const logout = useAuthStore((state) => state.logout);
   const isStaff = useAuthStore((state) => {
@@ -70,6 +73,7 @@ export function GuestLayout() {
             <Link to="/#trai-nghiem">Trải nghiệm</Link>
           </nav>
           <div className="site-header__actions">
+            {isAuthenticated && !isStaff && userId && <CheckInNotifications key={userId} userId={userId} />}
             <button className="icon-button lookup-button" type="button" onClick={() => setLookupOpen(true)} aria-label="Tra cứu đặt phòng" title="Tra cứu đặt phòng">
               <Search size={20} />
             </button>
@@ -107,22 +111,23 @@ export function GuestLayout() {
       <main id="main-content" tabIndex={-1}>
         {isStaff && (
           <div className={`staff-preview${overlay ? ' staff-preview--hero' : ''}`}>
-            <Link to="/dashboard">Về bàn làm việc HotelHub <ArrowUpRight size={16} aria-hidden="true" /></Link>
+            <Link to="/dashboard">Về bàn làm việc Resort <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </div>
         )}
         <Outlet />
       </main>
       <BookingLookupModal isOpen={lookupOpen} onClose={() => setLookupOpen(false)} />
+      {!isStaff && <GuestAssistant hidden={transactional || lookupOpen} />}
       <footer className="site-footer">
         <div className="site-container">
           <div className="site-footer__brand"><HotelBrand /></div>
           <div className="site-footer__grid">
-            <div><h2>HotelHub Resort &amp; Spa</h2><p>{resort.address}</p><a href={resort.map} target="_blank" rel="noreferrer">Xem bản đồ <ArrowUpRight size={15} aria-hidden="true" /></a></div>
+            <div><h2>Resort</h2><p>{resort.address}</p><a href={resort.map} target="_blank" rel="noreferrer">Xem bản đồ <ArrowUpRight size={15} aria-hidden="true" /></a></div>
             <div><h2>Khám phá</h2><Link to="/resort">Về resort</Link><Link to="/rooms">Hạng phòng</Link><Link to="/#trai-nghiem">Trải nghiệm</Link></div>
             <div><h2>Đặt phòng</h2><Link to="/booking"><CalendarDays size={17} /> Đặt phòng trực tuyến</Link><button type="button" onClick={() => setLookupOpen(true)}>Tra cứu đặt phòng</button><Link to="/account">Tài khoản của tôi</Link>{isAuthenticated ? <button type="button" onClick={signOut}>Đăng xuất</button> : <Link to="/register">Đăng ký tài khoản</Link>}</div>
-            <div><h2>Liên hệ</h2><a href={resort.telephone}>{resort.phone}</a><a href={`mailto:${resort.email}`}>{resort.email}</a></div>
+            <div><h2>Liên hệ</h2><a href={resort.telephone}>{resort.phone}</a><a href={`mailto:${resort.email}`}>Gửi email cho Resort</a></div>
           </div>
-          <p className="site-footer__legal">© {new Date().getFullYear()} HotelHub Resort &amp; Spa</p>
+          <p className="site-footer__legal">© {new Date().getFullYear()} Resort</p>
         </div>
       </footer>
     </div>

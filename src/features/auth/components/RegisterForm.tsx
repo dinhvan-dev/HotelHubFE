@@ -101,7 +101,7 @@ export const RegisterForm: React.FC = () => {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="text-center mb-6">
         <h1 className="text-3xl font-medium text-slate-800">Tạo tài khoản</h1>
-        <p className="text-sm text-slate-500 mt-1">Trải nghiệm đặt phòng trực tuyến tiện lợi tại HotelHub</p>
+        <p className="text-sm text-slate-500 mt-1">Trải nghiệm đặt phòng trực tuyến tiện lợi tại Resort</p>
       </div>
 
       {generalError && (

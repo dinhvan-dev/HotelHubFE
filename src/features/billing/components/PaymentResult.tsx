@@ -9,7 +9,7 @@ import { formatCurrency } from '../../../utils/formatCurrency';
 import { billingApi } from '../services/billingApi';
 
 export function PaymentResult() {
-  useDocumentTitle('Kết quả thanh toán | HotelHub Resort & Spa');
+  useDocumentTitle('Kết quả thanh toán');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { can } = usePermission();
@@ -47,7 +47,7 @@ export function PaymentResult() {
         <section className="booking-panel booking-confirmation" aria-labelledby="payment-result-title">
           <Icon size={32} className={verified ? 'booking-success' : 'booking-accent'} aria-hidden="true" />
           <h1 id="payment-result-title">
-            {isWalletTopUp ? 'Kết quả nạp tiền Ví HotelHub' : 'Kết quả thanh toán'}
+            {isWalletTopUp ? 'Kết quả nạp tiền Ví Resort' : 'Kết quả thanh toán'}
           </h1>
           {!queryString ? <p role="alert">Không có thông tin giao dịch để xác minh.</p>
             : query.isPending ? <p role="status">Đang xác minh kết quả với hệ thống…</p>
@@ -58,7 +58,7 @@ export function PaymentResult() {
               <p role="status">
                 {verified
                   ? isWalletTopUp
-                    ? 'Nạp tiền vào Ví HotelHub thành công! Số dư Ví của bạn đã được cập nhật.'
+                    ? 'Nạp tiền vào Ví Resort thành công! Số dư Ví của bạn đã được cập nhật.'
                     : query.data?.message || 'Hệ thống đã xác minh giao dịch thanh toán thành công.'
                   : query.data?.message || 'Giao dịch chưa được xác nhận thành công.'}
               </p>

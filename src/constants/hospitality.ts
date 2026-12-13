@@ -1,5 +1,5 @@
 export const resort = {
-  name: 'HotelHub Resort & Spa',
+  name: 'Resort',
   phone: '1900 8888',
   telephone: 'tel:19008888',
   email: 'reservation@hotelhub.com',

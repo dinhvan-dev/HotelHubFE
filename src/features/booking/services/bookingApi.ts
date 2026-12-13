@@ -56,6 +56,17 @@ export const bookingApi = {
     return http.post<BookingDetailResponse>(API_ENDPOINTS.BOOKING.MY_BASE, data, idempotentConfig).then(adaptBookingDetail);
   },
 
+  confirmAssistantDraft: (
+    id: string,
+    booking: GuestBookingCreateRequest,
+    expectedTotal: number,
+  ): Promise<ApiResponse<BookingDetailResponse>> =>
+    http.post<BookingDetailResponse>(API_ENDPOINTS.ASSISTANT.CONFIRM_BOOKING_DRAFT(id), {
+      booking, expectedTotal, confirmed: true,
+    }).then(adaptBookingDetail),
+
+  getCheckInNotices: () => http.get<Array<{ bookingId: string; bookingCode: string; roomNumber: string; message: string }>>(API_ENDPOINTS.BOOKING.CHECK_IN_NOTICES),
+
   getMyBookings: (
     params?: { page?: number; size?: number; status?: BookingStatusType },
     config?: AxiosRequestConfig
@@ -80,9 +91,10 @@ export const bookingApi = {
   cancelMyBooking: (
     id: string,
     reason: string,
+    expectedRefund: number,
     config?: AxiosRequestConfig
   ): Promise<ApiResponse<BookingDetailResponse>> => {
-    return http.post<BookingDetailResponse>(API_ENDPOINTS.BOOKING.MY_CANCEL(id), { reason }, config).then(adaptBookingDetail);
+    return http.post<BookingDetailResponse>(API_ENDPOINTS.BOOKING.MY_CANCEL(id), { reason, expectedRefund }, config).then(adaptBookingDetail);
   },
 
   getSuggestedRooms: (
@@ -134,8 +146,9 @@ export const bookingApi = {
   cancelBooking: (
     id: string,
     reason: string,
+    expectedRefund: number,
     config?: AxiosRequestConfig
   ): Promise<ApiResponse<BookingDetailResponse>> => {
-    return http.post<BookingDetailResponse>(API_ENDPOINTS.BOOKING.CANCEL(id), { reason }, config).then(adaptBookingDetail);
+    return http.post<BookingDetailResponse>(API_ENDPOINTS.BOOKING.CANCEL(id), { reason, expectedRefund }, config).then(adaptBookingDetail);
   },
 };

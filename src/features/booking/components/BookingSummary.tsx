@@ -87,6 +87,7 @@ export function BookingSummary({
             )}
             <div className="booking-summary__line booking-summary__total" aria-live="polite"><span>Tổng dự kiến</span><strong>{formatCurrency(totalPrice)}</strong></div>
           </div>
+          <p className="booking-notice text-sm">Hủy trước giờ nhận phòng dự kiến ít nhất 30 phút được hoàn đủ vào ví. Hủy muộn hơn, resort giữ 30% giá một đêm của các phòng trong đơn. Resort giữ phòng trong 2 giờ kể từ giờ nhận phòng dự kiến. Nếu bạn chưa nhận phòng khi hết hạn, đơn sẽ bị hủy và khoản đã thanh toán sẽ không được hoàn lại.</p>
           {onContinue && <Button className="booking-action" type="button" disabled={disabled} isLoading={busy} rightIcon={<ArrowRight size={18} aria-hidden="true" />} onClick={onContinue}>Tiếp tục</Button>}
         </>
       )}

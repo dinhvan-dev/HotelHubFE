@@ -22,7 +22,7 @@ export function AuthLayout() {
       <aside className="auth-hero">
         <ResortHeroImage />
         <HotelBrand />
-        <h2>HotelHub Resort &amp; Spa</h2>
+        <h2>Resort</h2>
       </aside>
       <main className="auth-form-pane">
         <div>

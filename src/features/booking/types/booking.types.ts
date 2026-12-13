@@ -150,6 +150,8 @@ export interface BookingResponse extends Partial<BaseEntity> {
   roomNumber?: string;
   checkInDate: ISODateString | string;
   checkOutDate: ISODateString | string;
+  checkInDeadline?: string | null;
+  checkInNotice?: string | null;
   expectedCheckInTime?: string | null;
   expectedCheckOutTime?: string | null;
   totalNights?: number;
@@ -163,6 +165,8 @@ export interface BookingResponse extends Partial<BaseEntity> {
   totalAmount: MoneyAmount;
   depositAmount: MoneyAmount;
   paidAmount?: MoneyAmount;
+  lateCancellationFee?: MoneyAmount;
+  freeCancellationUntil?: ISODateTimeString;
 }
 
 export interface BookingDetailResponse extends BookingResponse {
@@ -172,6 +176,7 @@ export interface BookingDetailResponse extends BookingResponse {
   cancelReason?: string;
   cancelledAt?: ISODateTimeString;
   refundedToWalletAmount?: MoneyAmount;
+  totalRefunded?: MoneyAmount;
   items?: BookingItemResponse[];
 }
 

@@ -59,6 +59,7 @@ export const API_ENDPOINTS = {
   BOOKING: {
     BASE: '/api/v1/bookings',
     MY_BASE: '/api/v1/bookings/my',
+    CHECK_IN_NOTICES: '/api/v1/bookings/my/check-in-notices',
     MY_BY_ID: (id: string) => `/api/v1/bookings/my/${enc(id, 'bookingId')}`,
     MY_CANCEL: (id: string) => `/api/v1/bookings/my/${enc(id, 'bookingId')}/cancel`,
     BY_ID: (id: string) => `/api/v1/bookings/${enc(id, 'bookingId')}`,
@@ -69,6 +70,16 @@ export const API_ENDPOINTS = {
     CHECK_OUT: (id: string) => `/api/v1/bookings/${enc(id, 'bookingId')}/check-out`,
     CANCEL: (id: string) => `/api/v1/bookings/${enc(id, 'bookingId')}/cancel`,
     NO_SHOW: (id: string) => `/api/v1/bookings/${enc(id, 'bookingId')}/no-show`,
+  },
+
+  ASSISTANT: {
+    CHAT: '/api/v1/assistant/chat',
+    CONVERSATIONS: '/api/v1/assistant/conversations',
+    CONVERSATION: (id: string) => `/api/v1/assistant/conversations/${enc(id, 'conversationId')}`,
+    MESSAGES: (id: string) => `/api/v1/assistant/conversations/${enc(id, 'conversationId')}/messages`,
+    BOOKING_DRAFTS: '/api/v1/assistant/booking-drafts',
+    BOOKING_DRAFT: (id: string) => `/api/v1/assistant/booking-drafts/${encodeURIComponent(id)}`,
+    CONFIRM_BOOKING_DRAFT: (id: string) => `/api/v1/assistant/booking-drafts/${encodeURIComponent(id)}/confirm`,
   },
 
   // 5. Thu ngân & Thanh toán VNPAY (Billing)

@@ -136,7 +136,7 @@ export const ReportsPage: React.FC = () => {
 
       {/* Header cho bản in ấn PDF/Máy in */}
       <div className="hidden print:block text-center border-b pb-4 mb-4">
-        <h2 className="text-xl font-bold">HOTELHUB LUXURY RESORT & PMS</h2>
+        <h2 className="text-xl font-bold">RESORT</h2>
         <p className="text-xs">BÁO CÁO KINH DOANH VÀ CÔNG SUẤT BUỒNG PHÒNG</p>
         <p className="text-[10px] text-slate-500 mt-1">Kỳ báo cáo: {daysRange} ngày gần nhất</p>
       </div>

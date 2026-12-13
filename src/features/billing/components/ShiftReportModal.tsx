@@ -152,10 +152,10 @@ export const ShiftReportModal: React.FC<ShiftReportModalProps> = ({ isOpen, onCl
                 <p className="text-[11px] text-indigo-700 mt-0.5">Chuyển khoản qua cổng</p>
               </div>
 
-              {/* Thu qua Ví HotelHub */}
+              {/* Thu qua Ví Resort */}
               <div className="rounded-2xl p-4 bg-violet-50 border border-violet-200">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-violet-800">Thu qua Ví HotelHub</span>
+                  <span className="text-xs font-semibold text-violet-800">Thu qua Ví Resort</span>
                   <Wallet className="w-4 h-4 text-violet-700" />
                 </div>
                 <p className="text-lg font-bold text-violet-900 mt-2 tabular-nums">

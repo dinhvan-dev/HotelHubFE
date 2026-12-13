@@ -53,10 +53,10 @@ export function BillingOperations({ bill, onRefresh }: { bill: BillSummaryRespon
       setNotice(
         action === 'refund'
           ? selectedMethod === 'WALLET'
-            ? 'Đã hoàn tiền tức thì vào Ví HotelHub của khách hàng.'
+            ? 'Đã hoàn tiền tức thì vào Ví Resort của khách hàng.'
             : 'Đã ghi nhận phiếu hoàn tiền mặt tại quầy.'
           : selectedMethod === 'WALLET'
-            ? 'Đã khấu trừ tiền cọc từ Ví HotelHub của khách hàng.'
+            ? 'Đã khấu trừ tiền cọc từ Ví Resort của khách hàng.'
             : 'Đã ghi nhận thu cọc tiền mặt tại quầy.'
       );
       onRefresh();
@@ -125,7 +125,7 @@ export function BillingOperations({ bill, onRefresh }: { bill: BillSummaryRespon
                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                   }`}
                 >
-                  <span className="block font-bold">Ví HotelHub</span>
+                  <span className="block font-bold">Ví Resort</span>
                   <span className="block text-[11px] font-normal text-slate-500 mt-0.5">
                     {action === 'refund' ? 'Cộng số dư tức thì vào Ví khách' : 'Trừ số dư từ Ví của khách'}
                   </span>

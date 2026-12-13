@@ -17,7 +17,7 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatusType, string> = {
   [BookingStatus.CHECKED_IN]: 'Đang lưu trú (Đã nhận phòng)',
   [BookingStatus.CHECKED_OUT]: 'Đã trả phòng (Check-out)',
   [BookingStatus.CANCELLED]: 'Đã hủy đơn',
-  [BookingStatus.NO_SHOW]: 'Khách không đến (No-Show)',
+  [BookingStatus.NO_SHOW]: 'Đã hủy do khách không đến',
 };
 
 export const BOOKING_STATUS_OPTIONS: SelectOption<BookingStatusType>[] = toOptions(BOOKING_STATUS_LABELS);

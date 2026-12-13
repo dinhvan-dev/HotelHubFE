@@ -108,9 +108,7 @@ export function RoomDetailPage() {
   const detail = roomTypeQuery.data;
   const resolvedRoomTypeId = detail?.id || detail?.roomTypeId || (isUuid ? identifier : undefined);
 
-  useDocumentTitle(
-    detail ? `${detail.name} | HotelHub Resort & Spa` : 'Chi tiết phòng | HotelHub Resort & Spa'
-  );
+  useDocumentTitle(detail?.name || 'Chi tiết phòng');
 
   const roomsQuery = useQuery({
     queryKey: ['publicRoomTypeRooms', resolvedRoomTypeId],
@@ -507,7 +505,7 @@ export function RoomDetailPage() {
               </h2>
               <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed whitespace-pre-line">
                 {detail.description ||
-                  'Không gian nghỉ dưỡng thoáng đãng, thiết kế ấm cúng và đầy đủ tiện nghi tiêu chuẩn tại HotelHub Resort & Spa.'}
+                  'Không gian nghỉ dưỡng thoáng đãng, thiết kế ấm cúng và đầy đủ tiện nghi tiêu chuẩn tại Resort.'}
               </p>
             </article>
 

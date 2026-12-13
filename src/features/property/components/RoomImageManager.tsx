@@ -339,7 +339,7 @@ export const RoomImageManager: React.FC<RoomImageManagerProps> = ({
               onCoverChange(e.target.value);
               setCoverBrokenUrl('');
             }}
-            placeholder="Hoặc dán đường dẫn ảnh URL (https://... hoặc /hotelhub/uploads/rooms/...)"
+            placeholder="Hoặc dán đường dẫn ảnh URL (https://... hoặc /uploads/rooms/...)"
             className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>

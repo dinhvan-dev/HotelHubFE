@@ -1,5 +1,6 @@
 import React from 'react';
 import { NoShowAction } from './NoShowAction';
+import { useCheckInExpired } from './useCheckInExpired';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { StatusBadge } from '../../../components/common/StatusBadge';
@@ -34,10 +35,11 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
   onCancelBooking,
   onCheckIn,
 }) => {
+  const expired = useCheckInExpired(booking, isOpen);
   if (!booking) return null;
 
-  const canCancel = booking.status === 'PENDING' || booking.status === 'CONFIRMED';
-  const canCheckIn = booking.status === 'CONFIRMED' || booking.status === 'PENDING';
+  const canCancel = !expired && (booking.status === 'PENDING' || booking.status === 'CONFIRMED');
+  const canCheckIn = canCancel;
 
   return (
     <Modal
@@ -62,6 +64,13 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
           </div>
         </div>
 
+        {booking.checkInNotice && (
+          <p className="booking-notice text-sm" role="status">
+            {expired && booking.status === 'CONFIRMED'
+              ? 'Đã quá hạn nhận phòng. Đơn sẽ bị hủy và không hoàn tiền.'
+              : booking.checkInNotice}
+          </p>
+        )}
         {/* 2. Thông tin khách lưu trú */}
         <div className="bg-white p-4 border border-slate-200 rounded-2xl space-y-3">
           <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -111,7 +120,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
             <div>
               <span className="text-slate-400 text-xs block">Số phòng đã chọn / gán:</span>
               <strong className="text-blue-600 font-bold">
-                {booking.roomNumber ? `Phòng ${booking.roomNumber}` : 'Tự động phân bổ khi Check-in'}
+                {booking.roomNumber ? `Phòng ${booking.roomNumber}` : ['NO_SHOW', 'CANCELLED'].includes(booking.status) ? 'Chưa gán phòng' : 'Tự động phân bổ khi Check-in'}
               </strong>
             </div>
 
@@ -247,13 +256,17 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
             </div>
 
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-              <span className="text-slate-400 text-xs block">Đã thanh toán thực tế:</span>
+              <span className="text-slate-400 text-xs block">{booking.totalRefunded != null ? 'Số tiền giữ lại' : 'Đã thanh toán thực tế'}</span>
               <strong className="text-emerald-700 font-bold text-base">
                 {formatCurrency(booking.paidAmount || 0)}
               </strong>
             </div>
           </div>
         </div>
+
+        {booking.totalRefunded != null && (
+          <p className="text-sm font-medium">Đã hoàn cho khách {formatCurrency(booking.totalRefunded)}</p>
+        )}
 
         {/* 5. Cảnh báo lý do hủy (nếu đơn đã hủy) */}
         {booking.status === 'CANCELLED' && booking.cancelReason && (
@@ -268,7 +281,7 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
 
         {/* 6. Action buttons */}
         <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
-          <NoShowAction booking={booking} onDone={onClose} />
+          {expired && <NoShowAction booking={booking} onDone={onClose} />}
           <Button variant="secondary" onClick={onClose}>
             Đóng
           </Button>

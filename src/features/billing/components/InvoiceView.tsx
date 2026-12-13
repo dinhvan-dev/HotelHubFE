@@ -64,7 +64,7 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ bill, onPrint, onRefre
             <Hotel className="w-7 h-7" />
           </div>
           <div>
-            <h2 className="text-xl font-black text-slate-900 tracking-tight">HOTELHUB LUXURY RESORT & PMS</h2>
+            <h2 className="text-xl font-black text-slate-900 tracking-tight">RESORT</h2>
             <p className="text-xs text-slate-500 mt-0.5">Địa chỉ: 123 Đường Trần Phú, Quận Hải Châu, TP. Đà Nẵng</p>
             <p className="text-xs text-slate-400">MST: 0401234567 • Hotline: (+84) 236 3888 999</p>
           </div>

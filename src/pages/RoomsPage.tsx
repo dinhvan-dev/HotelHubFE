@@ -9,7 +9,7 @@ import { isWholeUnit, LODGING_KIND_OPTIONS, parseLodgingFilter, type LodgingFilt
 import { groupRoomCategoryCards } from '../features/property/roomCategoryCards';
 
 export function RoomsPage() {
-  useDocumentTitle('Chỗ ở | HotelHub Resort & Spa');
+  useDocumentTitle('Chỗ ở');
   const [category, setCategory] = useState('');
   const [lodgingKind, setLodgingKind] = useState<LodgingFilter>('');
   const [viewType, setViewType] = useState('');

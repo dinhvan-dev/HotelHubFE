@@ -15,7 +15,7 @@ const localExperience = { title: 'Dạo biển Cam Ranh', image: resortImages.sh
 const journal = [
   { title: 'Chọn hạng phòng phù hợp', image: resortImages.room, text: 'So sánh cấu hình giường và sức chứa trước khi chọn phòng cho gia đình hoặc nhóm bạn.', action: 'Xem hạng phòng', to: '/rooms' },
   { title: 'Lên lịch cho kỳ nghỉ', image: resortImages.shore, text: 'Chọn ngày giờ lưu trú và tìm phòng còn trống theo loại giường bạn muốn.', action: 'Tìm phòng', to: '/booking' },
-  { title: 'Đường đến HotelHub', image: resortImages.overview, text: 'Xem địa chỉ và thông tin liên hệ để chuẩn bị cho hành trình tới Cam Ranh.', action: 'Xem thông tin resort', to: '/resort' },
+  { title: 'Đường đến Resort', image: resortImages.overview, text: 'Xem địa chỉ và thông tin liên hệ để chuẩn bị cho hành trình tới Cam Ranh.', action: 'Xem thông tin resort', to: '/resort' },
 ];
 
 export function ResortIntro({ detail = false }: { detail?: boolean }) {
@@ -23,9 +23,9 @@ export function ResortIntro({ detail = false }: { detail?: boolean }) {
     <section className="site-section site-section--cream" id="gioi-thieu">
       <div className="site-container resort-intro">
         <div>
-          <p className="section-kicker">Về HotelHub</p>
+          <p className="section-kicker">Về Resort</p>
           <h2 className={detail ? 'resort-intro__script' : undefined}>{detail ? resort.name : 'Một khoảng nghỉ tại Cam Ranh'}</h2>
-          <p>HotelHub Resort &amp; Spa nằm tại Bãi Dài, Cam Ranh. Quý khách có thể tìm hạng phòng theo nhu cầu và gửi yêu cầu lưu trú khi đặt trực tuyến.</p>
+          <p>Resort nằm tại Bãi Dài, Cam Ranh. Quý khách có thể tìm hạng phòng theo nhu cầu và gửi yêu cầu lưu trú khi đặt trực tuyến.</p>
           <p>Khám phá không gian nghỉ ngơi, ẩm thực và các dịch vụ trong kỳ lưu trú.</p>
           {!detail && <Link className="ds-button ds-button--outline" to="/resort">Về resort <ArrowRight size={18} aria-hidden="true" /></Link>}
         </div>
@@ -49,7 +49,7 @@ export function ResortExperiences({ carousel = false }: { carousel?: boolean }) 
   return (
     <section className="site-section" id="trai-nghiem">
       <div className="site-container">
-        <SectionHeading title="Trải nghiệm tại HotelHub">Dành thời gian cho những điều bạn yêu thích trong kỳ nghỉ.</SectionHeading>
+        <SectionHeading title="Trải nghiệm tại Resort">Dành thời gian cho những điều bạn yêu thích trong kỳ nghỉ.</SectionHeading>
         {carousel ? <Carousel label="Dịch vụ và tiện ích">{cards}</Carousel> : <div className="experience-grid">{cards}</div>}
       </div>
     </section>
@@ -100,7 +100,7 @@ export function ResortContact() {
       <img src={resortImages.shore} alt="" loading="lazy" decoding="async" />
       <div className="site-container">
         <h2 id="resort-contact-title">Lên kế hoạch cho kỳ nghỉ</h2>
-        <p>Liên hệ HotelHub để hỏi về phòng, dịch vụ và ưu đãi hiện có.</p>
+        <p>Liên hệ Resort để hỏi về phòng, dịch vụ và ưu đãi hiện có.</p>
         <a className="ds-button ds-button--white" href={`mailto:${resort.email}`}><Mail size={19} aria-hidden="true" /> Liên hệ đặt phòng</a>
       </div>
     </section>

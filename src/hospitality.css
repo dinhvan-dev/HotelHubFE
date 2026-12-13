@@ -206,5 +206,6 @@
     .room-catalog__filters { grid-template-columns: minmax(0, 1fr); }
     .site-footer { padding-top: 36px; }
   }
+  @media (max-width: 450px) { .site-header__actions:has(.check-in-bell) .header-book { display: none; } }
   @media (max-width: 365px) { .header-book { display: none; } }
 }

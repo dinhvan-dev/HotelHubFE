@@ -10,13 +10,13 @@ export type PaymentMethodType = (typeof PaymentMethod)[keyof typeof PaymentMetho
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
   [PaymentMethod.VN_PAY]: 'Cổng thanh toán VNPAY (QR / ATM / Thẻ quốc tế)',
-  [PaymentMethod.WALLET]: 'Ví HotelHub (Số dư tài khoản)',
+  [PaymentMethod.WALLET]: 'Ví Resort (Số dư tài khoản)',
   [PaymentMethod.CASH]: 'Tiền mặt tại quầy',
 };
 
 export const PAYMENT_METHOD_SHORT_LABELS: Record<PaymentMethodType, string> = {
   [PaymentMethod.VN_PAY]: 'VNPAY',
-  [PaymentMethod.WALLET]: 'Ví HotelHub',
+  [PaymentMethod.WALLET]: 'Ví Resort',
   [PaymentMethod.CASH]: 'Tiền mặt',
 };
 

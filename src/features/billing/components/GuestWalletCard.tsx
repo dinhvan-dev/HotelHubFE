@@ -126,7 +126,7 @@ export const GuestWalletCard: React.FC = () => {
             </div>
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300 block">
-                Ví HotelHub · Số dư tài khoản
+                Ví Resort · Số dư tài khoản
               </span>
               <p className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums mt-0.5">
                 {walletQuery.isLoading ? '...' : formatCurrency(wallet?.balance ?? 0)}
@@ -190,7 +190,7 @@ export const GuestWalletCard: React.FC = () => {
         <p className="text-[11px] text-slate-300 flex items-start gap-2 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <span>
-            Tiền nạp và tiền hoàn cọc khi hủy đơn (100% trước 24h, 50% trong vòng 24h) được cộng trực tiếp vào Ví HotelHub để bạn thanh toán nhanh cho các kỳ lưu trú tiếp theo.
+            Hủy trước giờ nhận phòng ít nhất 30 phút được hoàn đủ số tiền đã trả vào Ví Resort. Hủy muộn hơn, resort giữ 30% giá một đêm của các phòng trong đơn và hoàn phần còn lại. Khách không đến trước hạn nhận phòng sẽ không được hoàn tiền.
           </span>
         </p>
       </div>
@@ -217,7 +217,7 @@ export const GuestWalletCard: React.FC = () => {
               <LoadingSpinner text="Đang tải lịch sử giao dịch Ví..." />
             ) : transactions.length === 0 ? (
               <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                Chưa có giao dịch nào trong Ví HotelHub. Bạn có thể nạp tiền qua VNPAY hoặc nhận tiền hoàn cọc tự động khi hủy phòng.
+                Chưa có giao dịch nào trong Ví Resort. Bạn có thể nạp tiền qua VNPAY hoặc nhận tiền hoàn cọc tự động khi hủy phòng.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -319,7 +319,7 @@ export const GuestWalletCard: React.FC = () => {
         onClose={() => {
           if (!isSubmittingTopUp) setIsTopUpOpen(false);
         }}
-        title="Nạp Tiền Vào Ví HotelHub"
+        title="Nạp Tiền Vào Ví Resort"
         maxWidth="md"
       >
         <form onSubmit={handleTopUpSubmit} className="space-y-4">

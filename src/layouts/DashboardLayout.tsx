@@ -207,7 +207,7 @@ export const DashboardLayout: React.FC = () => {
               <Hotel className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-[var(--font-heading)] font-medium text-xl leading-none text-white">HotelHub</p>
+              <p className="font-[var(--font-heading)] font-medium text-xl leading-none text-white">Resort</p>
               <span className="text-xs text-slate-300">Vận hành resort</span>
             </div>
           </div>
@@ -239,7 +239,7 @@ export const DashboardLayout: React.FC = () => {
               <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white">
                 <Hotel className="w-4 h-4" />
               </div>
-              <span className="font-bold text-base">HotelHub PMS</span>
+              <span className="font-bold text-base">Resort</span>
             </div>
             <button
               ref={closeDrawerButton}
@@ -313,7 +313,7 @@ export const DashboardLayout: React.FC = () => {
                   <span className="text-xs font-bold text-slate-800 leading-tight">
                     {user?.fullName || user?.username}
                   </span>
-                  <span className="text-[10px] text-slate-400">{user?.email || 'nhanvien@hotelhub.com'}</span>
+                  <span className="text-[10px] text-slate-400">{user?.email || 'nhanvien@resort.example'}</span>
                 </div>
               </div>
               {housekeepingOnly && user && (

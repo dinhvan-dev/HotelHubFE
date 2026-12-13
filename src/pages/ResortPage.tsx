@@ -23,14 +23,14 @@ export function ResortPage() {
       <section className="resort-hero resort-hero--overview" aria-labelledby="resort-title">
         <ResortHeroImage overview />
         <div className="resort-hero__info">
-          <div className="resort-hero__wordmark" aria-hidden="true">HotelHub</div>
+          <div className="resort-hero__wordmark" aria-hidden="true">Resort</div>
           <div>
             <h1 id="resort-title">{resort.name}</h1>
             <a href={resort.map} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" /> {resort.address}</a>
           </div>
           <div>
             <a href={resort.telephone}><Phone size={18} aria-hidden="true" /> {resort.phone}</a>
-            <a href={`mailto:${resort.email}`}><Mail size={18} aria-hidden="true" /> {resort.email}</a>
+            <a href={`mailto:${resort.email}`}><Mail size={18} aria-hidden="true" /> Gửi email cho Resort</a>
           </div>
         </div>
       </section>

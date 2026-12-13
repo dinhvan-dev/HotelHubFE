@@ -46,7 +46,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `Bao_cao_doanh_thu_HotelHub_${daysRange}ngay.csv`);
+    link.setAttribute('download', `Bao_cao_doanh_thu_Resort_${daysRange}ngay.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

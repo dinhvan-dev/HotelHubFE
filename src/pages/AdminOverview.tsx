@@ -26,7 +26,7 @@ import { AdminSystemLogs } from './admin/AdminSystemLogs';
 type AdminTab = 'staff' | 'roomCategories' | 'roomTypes' | 'zones' | 'rooms' | 'settings';
 
 export const AdminOverview: React.FC = () => {
-  useDocumentTitle('Trung Tâm Quản Trị Hệ Thống - HotelHub');
+  useDocumentTitle('Trung Tâm Quản Trị Hệ Thống');
 
   const [currentTab, setCurrentTab] = useState<AdminTab>('staff');
   const [notice, setNotice] = useState('');
@@ -67,7 +67,7 @@ export const AdminOverview: React.FC = () => {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 text-slate-300 text-xs font-medium">
               <ShieldCheck className="w-4 h-4 text-blue-400" />
-              HOTELHUB ENTERPRISE PMS · QUYỀN HẠN TỐI CAO (SUPERUSER)
+              RESORT ENTERPRISE PMS · QUYỀN HẠN TỐI CAO (SUPERUSER)
             </div>
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
               Trung Tâm Quản Trị Hệ Thống

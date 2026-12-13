@@ -224,7 +224,7 @@ export function StaffManagementPage() {
               name="email"
               label="Địa chỉ Email"
               type="email"
-              placeholder="nhanvien@hotelhub.com"
+              placeholder="nhanvien@resort.example"
               required
             />
             <Input id="staff-phone" name="phoneNumber" label="Số điện thoại" type="tel" placeholder="0901234567" />

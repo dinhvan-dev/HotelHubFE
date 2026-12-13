@@ -159,6 +159,7 @@ export const BookingLookupModal: React.FC<BookingLookupModalProps> = ({ isOpen, 
               <StatusBadge status={booking.status} domain="booking" />
             </div>
 
+            {booking.checkInNotice && <p className="booking-notice text-sm" role="status">{booking.checkInNotice}</p>}
             {/* Chi tiết đơn */}
             <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-slate-200">

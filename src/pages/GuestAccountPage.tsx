@@ -23,9 +23,6 @@ import { formatCurrency } from '../utils/formatCurrency';
 import { formatDate } from '../utils/formatDate';
 import { Button } from '../components/ui/Button';
 import {
-  User,
-  Mail,
-  Phone,
   Crown,
   Sparkles,
   CalendarCheck,
@@ -33,7 +30,6 @@ import {
   BedDouble,
   ArrowRight,
   Gift,
-  ShieldCheck,
   Eye,
   XCircle,
   CreditCard,
@@ -41,7 +37,7 @@ import {
 } from 'lucide-react';
 
 export const GuestAccountPage: React.FC = () => {
-  useDocumentTitle('Tài Khoản Của Tôi - HotelHub PMS');
+  useDocumentTitle('Tài Khoản Của Tôi');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore(selectCurrentUser);
@@ -55,7 +51,7 @@ export const GuestAccountPage: React.FC = () => {
   const [refundNotice, setRefundNotice] = useState('');
 
   const profileQuery = useQuery({
-    queryKey: ['myProfile'],
+    queryKey: ['myProfile', 'account', currentUser?.id],
     queryFn: async () => {
       try {
         const response = await http.get<UserResponse>('/api/users/me');
@@ -75,7 +71,8 @@ export const GuestAccountPage: React.FC = () => {
   });
 
   const myBookingsQuery = useQuery({
-    queryKey: ['myBookings', statusFilter],
+    queryKey: ['myBookings', currentUser?.id, statusFilter],
+    refetchInterval: 30_000,
     queryFn: () =>
       bookingApi.getMyBookings({
         page: 0,
@@ -91,7 +88,7 @@ export const GuestAccountPage: React.FC = () => {
     fullName: currentUser?.fullName || 'Khách lưu trú',
     username: currentUser?.username || 'guest',
     email: currentUser?.email || 'Chưa cập nhật email',
-    phoneNumber: currentUser?.phoneNumber || currentUser?.phone || 'Chưa cập nhật SĐT',
+    phoneNumber: currentUser?.phoneNumber || currentUser?.phone || '',
   };
 
   const handleLogout = () => {
@@ -150,7 +147,7 @@ export const GuestAccountPage: React.FC = () => {
               </div>
               <p className="text-slate-300 text-xs sm:text-sm mt-1 flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                Thành viên HotelHub PMS
+                Thành viên Resort
                 {guestProfile ? ` · ${guestProfile.totalStays ?? 0} lượt lưu trú` : ''}
               </p>
             </div>
@@ -169,9 +166,9 @@ export const GuestAccountPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Khung Nội Dung 2 Cột */}
+      <AccountSettings user={userData} loading={profileQuery.isLoading} />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Cột trái: Ví HotelHub + Đơn đặt phòng của tôi + Thông tin cá nhân */}
         <div className="lg:col-span-2 space-y-6">
           <GuestWalletCard />
 
@@ -199,6 +196,7 @@ export const GuestAccountPage: React.FC = () => {
                   <option value="CONFIRMED">Đã xác nhận</option>
                   <option value="CHECKED_IN">Đang lưu trú</option>
                   <option value="CHECKED_OUT">Đã trả phòng</option>
+                  <option value="NO_SHOW">Đã hủy do không đến</option>
                   <option value="CANCELLED">Đã hủy</option>
                 </select>
                 <Button
@@ -273,6 +271,7 @@ export const GuestAccountPage: React.FC = () => {
                         </span>
                       </div>
 
+                      {b.checkInNotice && <p role="status" className="booking-notice text-sm">{b.checkInNotice}</p>}
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
                         <div>
                           <p className="font-bold text-slate-900">
@@ -336,62 +335,6 @@ export const GuestAccountPage: React.FC = () => {
               </div>
             )}
           </section>
-
-          <AccountSettings
-            key={profileQuery.data ? 'loaded' : 'local'}
-            fullName={userData.fullName}
-            phoneNumber={profileQuery.data?.phoneNumber || currentUser?.phoneNumber || currentUser?.phone || ''}
-          />
-
-          <section className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <h2 className="text-lg font-black text-slate-900">Thông Tin Cá Nhân</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Dữ liệu dùng để làm thủ tục nhận phòng và liên hệ xác nhận đặt cọc
-                </p>
-              </div>
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Họ và tên
-                </span>
-                <span className="text-sm font-black text-slate-800 flex items-center gap-2">
-                  <User className="w-4 h-4 text-blue-600" /> {userData.fullName}
-                </span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Tên tài khoản
-                </span>
-                <span className="text-sm font-mono font-bold text-slate-800">
-                  @{userData.username}
-                </span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Địa chỉ Email
-                </span>
-                <span className="text-sm font-medium text-slate-800 flex items-center gap-2 truncate">
-                  <Mail className="w-4 h-4 text-blue-600 shrink-0" /> {userData.email}
-                </span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Số điện thoại
-                </span>
-                <span className="text-sm font-mono font-bold text-slate-800 flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-blue-600" /> {userData.phoneNumber}
-                </span>
-              </div>
-            </div>
-          </section>
         </div>
 
         {/* Cột phải: Đặc quyền thành viên & Lối tắt đặt phòng mới */}
@@ -399,7 +342,7 @@ export const GuestAccountPage: React.FC = () => {
           <section className="bg-[var(--bg-secondary)] rounded-lg border border-slate-200 p-6 sm:p-7 space-y-4">
             <div className="flex items-center gap-2.5 text-amber-900 font-bold">
               <Gift className="w-5 h-5 text-amber-600" />
-              <h3 className="text-base font-black">Đặc Quyền Thành Viên HotelHub</h3>
+              <h3 className="text-base font-black">Đặc Quyền Thành Viên Resort</h3>
             </div>
 
             <ul className="space-y-3 text-xs text-slate-700">
@@ -413,7 +356,7 @@ export const GuestAccountPage: React.FC = () => {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-600 font-bold shrink-0">✓</span>
-                <span>Thanh toán linh hoạt qua <strong>Ví HotelHub</strong>, cổng <strong>VNPAY</strong> hoặc tiền mặt tại quầy; tiền hoàn cọc khi hủy đơn được cộng tức thì vào Ví.</span>
+                <span>Thanh toán linh hoạt qua <strong>Ví Resort</strong>, cổng <strong>VNPAY</strong> hoặc tiền mặt tại quầy; tiền hoàn cọc khi hủy đơn được cộng tức thì vào Ví.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-600 font-bold shrink-0">✓</span>
@@ -467,7 +410,7 @@ export const GuestAccountPage: React.FC = () => {
           const refunded = Number(updatedBooking?.refundedToWalletAmount ?? 0);
           if (refunded > 0) {
             setRefundNotice(
-              `Đã hủy đơn #${updatedBooking?.bookingCode ?? ''} và tự động hoàn ${formatCurrency(refunded)} vào Ví HotelHub của bạn!`
+              `Đã hủy đơn #${updatedBooking?.bookingCode ?? ''} và tự động hoàn ${formatCurrency(refunded)} vào Ví Resort của bạn!`
             );
           } else {
             setRefundNotice(

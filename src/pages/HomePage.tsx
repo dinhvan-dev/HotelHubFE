@@ -10,7 +10,7 @@ import { useDocumentTitle } from '../hooks';
 
 export function HomePage() {
   const navigate = useNavigate();
-  useDocumentTitle('HotelHub Resort & Spa | Nghỉ dưỡng tại Cam Ranh');
+  useDocumentTitle('Nghỉ dưỡng tại Cam Ranh');
   const { data } = usePublicRoomTypes();
   const categories = groupRoomCategoryCards(data ?? []);
 
@@ -21,7 +21,7 @@ export function HomePage() {
         <div className="resort-hero__content">
           <p className="hero-location">Cam Ranh · Việt Nam</p>
           <h1 id="home-title">Chậm lại bên bờ biển</h1>
-          <p>Tận hưởng những ngày nghỉ thảnh thơi tại HotelHub Resort &amp; Spa.</p>
+          <p>Tận hưởng những ngày nghỉ thảnh thơi tại Resort.</p>
           <Link to="/resort" className="ds-button ds-button--image">Khám phá resort <ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
         <a className="hero-scroll" href="#gioi-thieu" aria-label="Cuộn đến phần giới thiệu"><ArrowDown size={22} /></a>

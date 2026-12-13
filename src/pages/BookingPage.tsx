@@ -9,6 +9,8 @@ import { BookingConfirmation } from '../features/booking/components/BookingConfi
 import { BookingCustomerForm, type GuestDetails } from '../features/booking/components/BookingCustomerForm';
 import { BookingFilters } from '../features/booking/components/BookingFilters';
 import { BookingSummary } from '../features/booking/components/BookingSummary';
+import { getAssistantDraft } from '../features/assistant/assistantApi';
+import type { AssistantDraft } from '../features/assistant/assistant.types';
 import { CheckoutStepper } from '../features/booking/components/CheckoutStepper';
 import { QuantityStepper } from '../features/booking/components/QuantityStepper';
 import { readPendingBooking, savePendingBooking } from '../features/booking/pendingBooking';
@@ -19,8 +21,9 @@ import { RoomCategoryPicker } from '../features/booking/components/RoomCategoryP
 import { bookingRequestItems, expandSelectedRooms, filterBookableRooms, fitsGuests, groupBookableRoomCodes, makeSelectedRoom, matchesBedFilter, parseBedFilter, parseGuestCount, reviewSelection, MAX_ADULTS_PER_UNIT, MAX_CHILDREN_PER_UNIT, type BedFilter, type GuestCount, type SelectedRoom } from '../features/booking/roomSelection';
 import { bookingApi } from '../features/booking/services/bookingApi';
 import { nextStayDay, STANDARD_CHECK_IN_TIME, STANDARD_CHECK_OUT_TIME, stayTime, validStay } from '../features/booking/stayDates';
-import type { AvailableRoomOption, BookingDetailResponse, RoomAvailabilityResponse } from '../features/booking/types/booking.types';
+import type { AvailableRoomOption, BookingDetailResponse, FloorPreference, RoomAvailabilityResponse } from '../features/booking/types/booking.types';
 import { formatRoomFloor, formatRoomViewLabel } from '../constants/roomView';
+import type { RoomViewType } from '../constants/roomView';
 import { billingApi } from '../features/billing/services/billingApi';
 import { walletApi } from '../features/billing/services/walletApi';
 import { guestApi } from '../features/guest/services/guestApi';
@@ -38,6 +41,7 @@ type Stay = Pick<RoomSearchCriteriaPayload, 'checkInDate' | 'checkOutDate' | 'ex
 type Step = 'rooms' | 'details' | 'payment' | 'confirmation';
 type PaymentMethod = 'WALLET' | 'VNPAY' | 'HOTEL';
 const ROOM_NOT_AVAILABLE = 3004;
+const DRAFT_PRICE_CHANGED = 9017;
 
 function availabilityOptions({ checkInDate, checkOutDate }: Stay) {
   return {
@@ -56,9 +60,41 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 export function BookingPage() {
-  useDocumentTitle('Đặt phòng | HotelHub Resort & Spa');
+  useDocumentTitle('Đặt phòng');
+  const [params] = useSearchParams();
+  const draftId = params.get('assistantDraftId');
+  return draftId ? <AssistantDraftCheckout key={draftId} id={draftId} /> : <BookingFlow />;
+}
+
+function AssistantDraftCheckout({ id }: { id: string }) {
+  const { user, isAuthenticated } = useAuthStore();
+  const draft = useQuery({
+    queryKey: ['assistantBookingDraft', user?.id, id],
+    enabled: isAuthenticated,
+    queryFn: ({ signal }) => getAssistantDraft(id, signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  if (!isAuthenticated) {
+    const redirect = `/booking?${new URLSearchParams({ assistantDraftId: id })}`;
+    return <Navigate replace to={`/login?${new URLSearchParams({ redirect })}`} />;
+  }
+  if (draft.isSuccess) return <BookingFlow key={user?.id} assistantDraft={draft.data} />;
+  return <div className="booking-container booking-result">
+    <section className="booking-panel booking-confirmation">
+      <h1>Bản nháp đặt phòng</h1>
+      {draft.isPending
+        ? <p role="status">Đang tải bản nháp…</p>
+        : <><p role="alert">{errorMessage(draft.error, 'Chưa thể tải bản nháp đặt phòng.')}</p>
+          <Button type="button" variant="outline" isLoading={draft.isFetching} onClick={() => void draft.refetch()}>Thử lại</Button>
+          <Link className="text-link" to="/booking">Tìm phòng</Link></>}
+    </section>
+  </div>;
+}
+
+function BookingFlow({ assistantDraft }: { assistantDraft?: AssistantDraft }) {
   const { can } = usePermission();
-  const isStaff = can('bookings');
+  const isStaff = !assistantDraft && can('bookings');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -66,10 +102,18 @@ export function BookingPage() {
   const loginUrl = `/login?${new URLSearchParams({ redirect: bookingPath })}`;
   const currentDraft = useBookingStore((state) => state.currentDraft);
   const setDraft = useBookingStore((state) => state.setDraft);
-  const setPreferences = useBookingStore((state) => state.setPreferences);
+  const setCartPreferences = useBookingStore((state) => state.setPreferences);
   const clearDraft = useBookingStore((state) => state.clearDraft);
+  const [assistantSelection, setAssistantSelection] = useState<SelectedRoom[] | null>(null);
+  const [assistantPreferences, setAssistantPreferences] = useState<{
+    floorPreference?: FloorPreference; viewPreference?: RoomViewType; preferQuietRoom?: boolean; preferAdjacentRooms?: boolean;
+  }>({});
   const { user, isAuthenticated } = useAuthStore();
   const [dates, setDates] = useState<Stay>(() => {
+    if (assistantDraft) return {
+      checkInDate: assistantDraft.checkInDate, checkOutDate: assistantDraft.checkOutDate,
+      expectedCheckInTime: STANDARD_CHECK_IN_TIME, expectedCheckOutTime: STANDARD_CHECK_OUT_TIME,
+    };
     const checkIn = searchParams.get('checkIn') ?? currentDraft?.checkInDate ?? '';
     const checkOut = searchParams.get('checkOut') ?? currentDraft?.checkOutDate ?? '';
     const today = getTodayString();
@@ -84,6 +128,7 @@ export function BookingPage() {
   });
   const [searched, setSearched] = useState(true);
   const [guests] = useState<GuestCount | undefined>(() => {
+    if (assistantDraft) return { adults: assistantDraft.adults, children: assistantDraft.children };
     if (!searchParams.has('adults') && !searchParams.has('children')) return undefined;
     return {
       adults: parseGuestCount(searchParams.get('adults'), 1, MAX_ADULTS_PER_UNIT, 2),
@@ -95,11 +140,11 @@ export function BookingPage() {
     parseLodgingFilter(searchParams.get('lodgingKind')
       ?? (searchParams.has('roomTypeId') ? '' : currentDraft?.searchLodgingKind ?? ''))
   );
-  const [preferredRoom] = useState(() => searchParams.get('roomTypeId'));
+  const [preferredRoom] = useState(() => assistantDraft?.roomTypeId ?? searchParams.get('roomTypeId'));
   const [preferredPhysicalRoomId] = useState(() => searchParams.get('roomId'));
   const autoSelectedPreferredRef = useRef(false);
   const [step, setStep] = useState<Step>('rooms');
-  const [resumeId, setResumeId] = useState(() => readPendingBooking(user?.id));
+  const [resumeId, setResumeId] = useState(() => assistantDraft ? assistantDraft.bookingId ?? null : readPendingBooking(user?.id));
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [descending, setDescending] = useState(false);
   const [pendingSearch, setPendingSearch] = useState<RoomSearchCriteriaPayload | null>(null);
@@ -113,9 +158,10 @@ export function BookingPage() {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const draftConfirmationAttempted = useRef(false);
   const activeAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
-  const availability = useQuery({ ...availabilityOptions(dates), enabled: searched });
+  const availability = useQuery({ ...availabilityOptions(dates), enabled: searched && !(assistantDraft && resumeId) });
   const restoreBooking = useQuery({
     queryKey: ['pendingBooking', user?.id, resumeId],
     enabled: Boolean(isAuthenticated && resumeId),
@@ -150,24 +196,20 @@ export function BookingPage() {
     retry: false,
   });
   const walletBalance = myWalletQuery.data?.data?.balance ?? 0;
-  const estimatedTotal = currentDraft?.totalEstimatedAmount ?? 0;
-  const estimatedDeposit = currentDraft?.depositAmount ?? Math.round(estimatedTotal * 0.3);
-  const walletRequiredAmount = walletPayFull ? estimatedTotal : estimatedDeposit;
-  const walletHasEnough = walletBalance >= walletRequiredAmount && walletRequiredAmount > 0;
-  const walletShortfall = Math.max(0, walletRequiredAmount - walletBalance);
   const guest: GuestDetails = {
     idType: guestDraft.idType ?? (guestProfile?.idType === 'PASSPORT' ? 'PASSPORT' : 'CITIZEN_ID'),
     idNumber: guestDraft.idNumber ?? guestProfile?.idNumber ?? '',
     fullName: guestDraft.fullName ?? guestProfile?.fullName ?? myUserProfile?.fullName ?? user?.fullName ?? '',
     phoneNumber: guestDraft.phoneNumber ?? guestProfile?.phoneNumber ?? myUserProfile?.phoneNumber ?? user?.phoneNumber ?? user?.phone ?? '',
     email: guestDraft.email ?? guestProfile?.email ?? myUserProfile?.email ?? user?.email ?? '',
-    specialRequests: guestDraft.specialRequests ?? currentDraft?.specialRequests ?? '',
+    specialRequests: guestDraft.specialRequests ?? (assistantDraft ? '' : currentDraft?.specialRequests ?? ''),
   };
+  const preferenceSource = assistantDraft ? assistantPreferences : currentDraft;
   const preferences = {
-    floorPreference: currentDraft?.floorPreference ?? 'ANY',
-    viewPreference: currentDraft?.viewPreference,
-    preferQuietRoom: Boolean(currentDraft?.preferQuietRoom),
-    preferAdjacentRooms: Boolean(currentDraft?.preferAdjacentRooms),
+    floorPreference: preferenceSource?.floorPreference ?? 'ANY',
+    viewPreference: preferenceSource?.viewPreference,
+    preferQuietRoom: Boolean(preferenceSource?.preferQuietRoom),
+    preferAdjacentRooms: Boolean(preferenceSource?.preferAdjacentRooms),
   };
 
   const availableRooms = availability.data ?? [];
@@ -207,12 +249,27 @@ export function BookingPage() {
     });
 
   const hasMatchingDraftDates = dates.checkInDate === currentDraft?.checkInDate && dates.checkOutDate === currentDraft?.checkOutDate;
-  const selected = useMemo(
+  const cartSelection = useMemo(
     () => (hasMatchingDraftDates ? expandSelectedRooms(currentDraft?.items ?? []) : []),
     [hasMatchingDraftDates, currentDraft?.items]
   );
+  const assistantRoom = assistantDraft && availableRooms.find((room) => room.roomTypeId === assistantDraft.roomTypeId
+    && room.availableCount > 0 && fitsGuests(room, assistantDraft));
+  const selected = useMemo(() => {
+    if (!assistantDraft) return cartSelection;
+    if (assistantSelection) return assistantSelection;
+    return assistantRoom ? [makeSelectedRoom(assistantRoom, guests, undefined, assistantDraft.draftId)] : [];
+  }, [assistantDraft, assistantRoom, assistantSelection, guests, cartSelection]);
   const allRoomsPreAssigned = selected.length > 0 && selected.every((item) => Boolean(item.roomId));
   const nights = calculateNights(dates.checkInDate, dates.checkOutDate);
+  const estimatedTotal = assistantDraft
+    ? Math.round((selected[0]?.basePricePerNight ?? 0) * nights * 100) / 100
+    : currentDraft?.totalEstimatedAmount ?? 0;
+  const estimatedDeposit = assistantDraft ? Math.round(estimatedTotal * 0.3)
+    : currentDraft?.depositAmount ?? Math.round(estimatedTotal * 0.3);
+  const walletRequiredAmount = walletPayFull ? estimatedTotal : estimatedDeposit;
+  const walletHasEnough = walletBalance >= walletRequiredAmount && walletRequiredAmount > 0;
+  const walletShortfall = Math.max(0, walletRequiredAmount - walletBalance);
   const editAvailability = editRoom ? availableRooms.find((room) => room.roomTypeId === editRoom.roomTypeId) : undefined;
   const finalBooking = createdBooking ?? restoreBooking.data;
   const detailSearch = new URLSearchParams({
@@ -235,7 +292,7 @@ export function BookingPage() {
 
   // Tự động chọn sẵn đúng phòng vật lý (hoặc loại phòng) khi khách bấm đặt từ /, /rooms hoặc /rooms/:roomTypeId
   useEffect(() => {
-    if (!preferredRoom || !availability.isSuccess || autoSelectedPreferredRef.current) return;
+    if (assistantDraft || !preferredRoom || !availability.isSuccess || autoSelectedPreferredRef.current) return;
     autoSelectedPreferredRef.current = true;
 
     const match = matchingRooms.find((room) => room.roomTypeId === preferredRoom && room.availableCount > 0);
@@ -298,6 +355,7 @@ export function BookingPage() {
       lockedUntil: null,
     });
   }, [
+    assistantDraft,
     preferredRoom,
     preferredPhysicalRoomId,
     availability.isSuccess,
@@ -320,6 +378,10 @@ export function BookingPage() {
     stay: Stay = dates,
     kind: LodgingFilter = lodgingKind
   ) {
+    if (assistantDraft) {
+      setAssistantSelection(items);
+      return;
+    }
     setDraft({ ...stay, items, searchLodgingKind: kind, lockedUntil: null });
   }
 
@@ -499,7 +561,8 @@ export function BookingPage() {
     try {
       await task();
     } catch (failure) {
-      if ((failure as { response?: { data?: { code?: number } } })?.response?.data?.code === ROOM_NOT_AVAILABLE) {
+      const code = (failure as { response?: { data?: { code?: number } } })?.response?.data?.code;
+      if (code === ROOM_NOT_AVAILABLE || (assistantDraft && code === DRAFT_PRICE_CHANGED)) {
         setStep('rooms');
         const refreshed = await availability.refetch();
         if (refreshed.isSuccess) saveRooms(reviewSelection(selected, refreshed.data).rooms);
@@ -516,7 +579,9 @@ export function BookingPage() {
     if (!selected.length || !validStay(dates.checkInDate, dates.checkOutDate)) {
       throw new Error('Vui lòng chọn ít nhất một phòng và kiểm tra lại ngày lưu trú.');
     }
-    const result = await queryClient.fetchQuery(availabilityOptions(dates));
+    const result = await queryClient.fetchQuery({
+      ...availabilityOptions(dates), ...(assistantDraft ? { staleTime: 0 } : {}),
+    });
     const review = reviewSelection(selected, result);
     if (review.removed || review.priceChanged) {
       saveRooms(review.rooms);
@@ -535,6 +600,7 @@ export function BookingPage() {
         navigate(loginUrl);
         return;
       }
+      if (assistantDraft) setAssistantSelection(selected);
       setStep('details');
     });
   }
@@ -549,11 +615,31 @@ export function BookingPage() {
     }
   }
 
+  async function showConfirmedBooking(booking: BookingDetailResponse, online: boolean) {
+    setCreatedBooking(booking);
+    if (!assistantDraft) clearDraft();
+    setStep('confirmation');
+    if ((online || assistantDraft) && booking.status === 'PENDING') {
+      savePendingBooking(user?.id, booking.bookingId ?? booking.id);
+      await openPayment(booking);
+    }
+  }
+
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await run(async () => {
       if (!isAuthenticated) { navigate(loginUrl); return; }
-      if (createdBooking || !await checkSelection()) return;
+      if (createdBooking) return;
+      if (assistantDraft && draftConfirmationAttempted.current) {
+        const latest = await getAssistantDraft(assistantDraft.draftId);
+        if (latest.bookingId) {
+          const response = await bookingApi.getMyBookingById(latest.bookingId);
+          if (!response.success || !response.data) throw new Error(response.message);
+          await showConfirmedBooking(response.data, false);
+          return;
+        }
+      }
+      if (!await checkSelection()) return;
       const effectivePreferences = allRoomsPreAssigned
         ? {
             floorPreference: 'ANY' as const,
@@ -582,7 +668,7 @@ export function BookingPage() {
       const useWallet = !isStaff && paymentMethod === 'WALLET';
       if (useWallet && !walletHasEnough) {
         throw new Error(
-          `Số dư Ví HotelHub hiện tại (${formatCurrency(walletBalance)}) chưa đủ để thanh toán (${formatCurrency(walletRequiredAmount)}). Vui lòng nạp thêm vào Ví hoặc chọn phương thức khác.`
+          `Số dư Ví Resort hiện tại (${formatCurrency(walletBalance)}) chưa đủ để thanh toán (${formatCurrency(walletRequiredAmount)}). Vui lòng nạp thêm vào Ví hoặc chọn phương thức khác.`
         );
       }
       const fingerprint = JSON.stringify([user?.id, request, customer, paymentMethod, useWallet ? walletPayFull : false]);
@@ -616,14 +702,20 @@ export function BookingPage() {
       } else {
         const backendPaymentMethod =
           paymentMethod === 'WALLET' ? 'WALLET' : paymentMethod === 'VNPAY' ? 'VN_PAY' : 'CASH';
-        result = await bookingApi.createMyBooking({
+        const guestBookingRequest = {
           ...request,
           ...customer,
           idNumber: customer.idNumber || undefined,
           payDepositOnline: online,
           paymentMethod: backendPaymentMethod,
           payFullAmount: useWallet && walletPayFull,
-        }, config);
+        } as const;
+        if (assistantDraft) {
+          draftConfirmationAttempted.current = true;
+          result = await bookingApi.confirmAssistantDraft(assistantDraft.draftId, guestBookingRequest, estimatedTotal);
+        } else {
+          result = await bookingApi.createMyBooking(guestBookingRequest, config);
+        }
       }
       if (!result.success || !result.data) throw new Error(result.message || 'Chưa tạo được đơn đặt phòng.');
 
@@ -631,13 +723,7 @@ export function BookingPage() {
         void queryClient.invalidateQueries({ queryKey: ['myWallet'] });
         void queryClient.invalidateQueries({ queryKey: ['myWalletTransactions'] });
       }
-      setCreatedBooking(result.data);
-      clearDraft();
-      setStep('confirmation');
-      if (online && result.data.status === 'PENDING') {
-        savePendingBooking(user?.id, result.data.bookingId ?? result.data.id);
-        await openPayment(result.data);
-      }
+      await showConfirmedBooking(result.data, online);
     });
   }
 
@@ -654,7 +740,31 @@ export function BookingPage() {
 
   return (
     <div className="booking-page">
-      {step === 'rooms' && !resumeId ? (
+      {step === 'rooms' && !resumeId && assistantDraft ? (
+        <div className="booking-container booking-checkout">
+          <div className="booking-layout booking-layout--checkout">
+            <section className="booking-panel booking-confirmation" aria-labelledby="room-selection-heading">
+              <h1 id="room-selection-heading" tabIndex={-1}>Kiểm tra bản nháp đặt phòng</h1>
+              {error && <p className="booking-error" role="alert">{error}</p>}
+              {notice && <p className="booking-notice" role="status">{notice}</p>}
+              {!error && !notice && selected.length > 0 && selected[0].basePricePerNight !== assistantDraft.basePricePerNight
+                && <p className="booking-notice" role="status">Giá phòng đã thay đổi kể từ khi tạo bản nháp.</p>}
+              {availability.isPending ? <p role="status">Đang kiểm tra phòng trống…</p>
+                : availability.isError ? <p role="alert">Chưa thể kiểm tra phòng trống.</p>
+                : selected.length === 0 ? <p role="status">{assistantDraft.roomTypeName} hiện chưa còn phòng phù hợp cho kỳ lưu trú này.</p>
+                : <p>Kiểm tra ngày ở, số khách và giá hiện tại trước khi tiếp tục.</p>}
+              {!availability.isPending && (availability.isError || selected.length === 0) &&
+                <Button type="button" variant="outline" isLoading={availability.isFetching} onClick={() => {
+                  setAssistantSelection(null);
+                  void availability.refetch();
+                }}>Kiểm tra lại</Button>}
+              <Link className="text-link" to="/booking">Chọn phòng khác</Link>
+            </section>
+            <BookingSummary items={selected} {...dates} nights={nights} totalPrice={estimatedTotal}
+              onContinue={continueFromRooms} disabled={availability.isError} busy={busy} />
+          </div>
+        </div>
+      ) : step === 'rooms' && !resumeId ? (
         <>
           <div className="booking-hero"><ResortHeroImage overview /></div>
           <div className="booking-container">
@@ -746,7 +856,7 @@ export function BookingPage() {
           {finalBooking || resumeId ? (
             <div className="booking-container booking-result">
               {finalBooking ? <BookingConfirmation booking={finalBooking} isStaff={isStaff} paymentError={error || paymentError} busy={busy}
-                onRetry={paymentMethod === 'VNPAY' && finalBooking.status === 'PENDING' ? () => {
+                onRetry={(assistantDraft || paymentMethod === 'VNPAY') && finalBooking.status === 'PENDING' ? () => {
                   void run(async () => {
                     const current = isStaff
                       ? await bookingApi.getBookingByCode(finalBooking.bookingCode)
@@ -759,7 +869,13 @@ export function BookingPage() {
                   });
                 } : undefined}
                 onStartNew={() => {
-                  savePendingBooking(user?.id, null);
+                  if (!assistantDraft || readPendingBooking(user?.id) === (finalBooking.bookingId ?? finalBooking.id)) {
+                    savePendingBooking(user?.id, null);
+                  }
+                  if (assistantDraft) {
+                    navigate('/booking');
+                    return;
+                  }
                   activeAttempt.current = null;
                   setResumeId(null);
                   setCreatedBooking(null);
@@ -785,7 +901,10 @@ export function BookingPage() {
                   {error && <p className="booking-notice booking-error" role="alert">{error}</p>}
                   {step === 'details' ? <BookingCustomerForm guest={guest} showId={isStaff || !guestProfile} requireId={!isStaff && !guestProfile}
                     onChange={(changes) => setGuestDraft((previous) => ({ ...previous, ...changes }))}
-                    preferences={preferences} roomCount={selected.length} selectedRooms={selected} onPreferences={setPreferences}
+                    preferences={preferences} roomCount={selected.length} selectedRooms={selected}
+                    onPreferences={assistantDraft
+                      ? (changes) => setAssistantPreferences((previous) => ({ ...previous, ...changes }))
+                      : setCartPreferences}
                     onContinue={() => { setGuestDraft(guest); setError(''); setStep('payment'); }}
                   /> : <form className="booking-panel booking-payment" onSubmit={submitBooking}>
                     <h1 id="checkout-heading" tabIndex={-1}>Phương thức thanh toán</h1>
@@ -796,7 +915,7 @@ export function BookingPage() {
                           <Wallet size={22} aria-hidden="true" />
                           <span>
                             <strong className="flex flex-wrap items-center gap-2">
-                              Thanh toán bằng Ví HotelHub
+                              Thanh toán bằng Ví Resort
                               <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
                                 Số dư: {myWalletQuery.isLoading ? '...' : formatCurrency(walletBalance)}
                               </span>
@@ -816,7 +935,7 @@ export function BookingPage() {
                         <CreditCard size={22} aria-hidden="true" />
                         <span>
                           <strong>Đặt cọc trực tuyến qua VNPAY</strong>
-                          <small>Thanh toán cọc 30% qua cổng VNPAY (QR / ATM / Thẻ). Nếu hủy phòng sau này, tiền hoàn sẽ được cộng tự động vào Ví HotelHub.</small>
+                          <small>Thanh toán cọc 30% qua cổng VNPAY (QR / ATM / Thẻ). Nếu hủy phòng sau này, tiền hoàn sẽ được cộng tự động vào Ví Resort.</small>
                         </span>
                         <input
                           type="radio"
@@ -844,7 +963,7 @@ export function BookingPage() {
 
                     {!isStaff && paymentMethod === 'WALLET' && (
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                        <p className="text-xs font-bold text-slate-700">Chọn mức thanh toán từ Ví HotelHub:</p>
+                        <p className="text-xs font-bold text-slate-700">Chọn mức thanh toán từ Ví Resort:</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <button
                             type="button"
@@ -887,7 +1006,7 @@ export function BookingPage() {
 
                         {walletHasEnough ? (
                           <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                            Đủ số dư! Hệ thống sẽ trừ <strong>{formatCurrency(walletRequiredAmount)}</strong> từ Ví HotelHub và xác nhận đơn ngay. Số dư còn lại dự kiến:{' '}
+                            Đủ số dư! Hệ thống sẽ trừ <strong>{formatCurrency(walletRequiredAmount)}</strong> từ Ví Resort và xác nhận đơn ngay. Số dư còn lại dự kiến:{' '}
                             <strong className="tabular-nums">{formatCurrency(walletBalance - walletRequiredAmount)}</strong>.
                           </p>
                         ) : (
@@ -901,7 +1020,7 @@ export function BookingPage() {
                               to="/account"
                               className="inline-block font-bold text-blue-700 hover:underline"
                             >
-                              Nạp thêm tiền vào Ví HotelHub qua VNPAY →
+                              Nạp thêm tiền vào Ví Resort qua VNPAY →
                             </Link>
                           </div>
                         )}
@@ -952,7 +1071,7 @@ export function BookingPage() {
 
       <Modal isOpen={pendingSearch !== null} title="Thay đổi tìm kiếm" onClose={() => setPendingSearch(null)}>
         <div className="booking-dialog-form">
-          <p>HotelHub sẽ kiểm tra lại giá và tình trạng phòng. Các phòng không còn phù hợp sẽ được bỏ khỏi giỏ.</p>
+          <p>Resort sẽ kiểm tra lại giá và tình trạng phòng. Các phòng không còn phù hợp sẽ được bỏ khỏi giỏ.</p>
           <Button type="button" onClick={() => { if (pendingSearch) void search(pendingSearch); }}>Tìm lại phòng</Button>
         </div>
       </Modal>

@@ -49,7 +49,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setError('');
     try {
       const receiptNote = note.trim() || (paymentMethod === 'CASH'
-        ? 'Thu tiền mặt tại quầy' : 'Trừ Ví HotelHub tại quầy');
+        ? 'Thu tiền mặt tại quầy' : 'Trừ Ví Resort tại quầy');
       if (onCheckoutPayment) {
         await onCheckoutPayment({ method: paymentMethod, amount: balance }, receiptNote);
         return;
@@ -159,7 +159,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               }`}
             >
               <Wallet className="w-5 h-5" />
-              <span>Ví HotelHub</span>
+              <span>Ví Resort</span>
             </button>
 
             <button
@@ -224,20 +224,20 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </form>
         )}
 
-        {/* Thanh toán Ví HotelHub */}
+        {/* Thanh toán Ví Resort */}
         {method === 'WALLET' && (
           <form onSubmit={event => void collect(event, 'WALLET')} className="space-y-4">
             <div className="p-4 rounded-2xl bg-violet-50 border border-violet-200 text-xs text-violet-900 space-y-1">
-              <p className="font-bold">Khấu trừ từ Ví HotelHub của khách hàng</p>
+              <p className="font-bold">Khấu trừ từ Ví Resort của khách hàng</p>
               <p>
-                Hệ thống sẽ kiểm tra số dư Ví HotelHub của khách sở hữu đơn <strong>{bookingCode}</strong> và tự động trừ{' '}
+                Hệ thống sẽ kiểm tra số dư Ví Resort của khách sở hữu đơn <strong>{bookingCode}</strong> và tự động trừ{' '}
                 <strong>{formatCurrency(balance)}</strong>. Nếu số dư Ví chưa đủ, hệ thống sẽ báo lỗi để bạn thu tiền mặt hoặc VNPAY.
               </p>
             </div>
 
             <Input
               label="Ghi chú phiếu thu (Tùy chọn)"
-              placeholder="VD: Khách xác nhận trừ Ví HotelHub khi check-out"
+              placeholder="VD: Khách xác nhận trừ Ví Resort khi check-out"
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -247,7 +247,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 Đóng
               </Button>
               <Button type="submit" variant="primary" isLoading={isSubmitting}>
-                <Wallet className="w-4 h-4 mr-1.5" /> {onCheckoutPayment ? 'Trừ Ví và trả phòng' : 'Trừ Ví HotelHub'}
+                <Wallet className="w-4 h-4 mr-1.5" /> {onCheckoutPayment ? 'Trừ Ví và trả phòng' : 'Trừ Ví Resort'}
               </Button>
             </div>
           </form>

@@ -23,6 +23,7 @@ export function BookingConfirmation({ booking, isStaff, paymentError, onRetry, o
       <Icon size={32} className={confirmed ? 'booking-success' : 'booking-accent'} aria-hidden="true" />
       <h1 id="confirmation-title" tabIndex={-1}>{confirmed ? 'Đặt phòng đã xác nhận' : pending ? 'Đơn đang chờ xác nhận' : 'Trạng thái đặt phòng'}</h1>
       <p role="status">{BOOKING_STATUS_LABELS[booking.status] ?? 'Hãy kiểm tra trạng thái trong chi tiết đơn.'}</p>
+      {booking.checkInNotice && <p className="booking-notice text-sm" role="status">{booking.checkInNotice}</p>}
       {paymentError && <p role="alert" className="booking-notice booking-error">{paymentError}</p>}
       <dl>
         <div><dt>Mã đặt phòng</dt><dd>{booking.bookingCode}</dd></div>

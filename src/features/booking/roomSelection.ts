@@ -110,10 +110,11 @@ export function groupBookableRoomCodes(rooms: RoomAvailabilityResponse[]) {
 export function makeSelectedRoom(
   room: RoomAvailabilityResponse,
   guests: GuestCount | undefined,
-  physicalRoom?: AvailableRoomOption
+  physicalRoom?: AvailableRoomOption,
+  selectionId: string = crypto.randomUUID(),
 ): SelectedRoom {
   return {
-    selectionId: crypto.randomUUID(),
+    selectionId,
     roomTypeId: room.roomTypeId,
     roomId: physicalRoom?.roomId,
     roomNumber: physicalRoom?.roomNumber,
